@@ -138,9 +138,8 @@ jobs:
           EOF
           sed -i -e 's/^          //' -e "s|__TAG__|${TAG}|g" release-notes.md
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
-            gh release edit "$TAG" --title "大肥鱼桌面版 ${TAG}" --notes-file release-notes.md --draft=false --latest
-          else
-            gh release create "$TAG" release-assets/* --title "大肥鱼桌面版 ${TAG}" --notes-file release-notes.md --latest
+          EXISTING_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n 1 || true)
+          if [ -n "${EXISTING_ID}" ]; then
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${EXISTING_ID}"
           fi
+          gh release create "$TAG" release-assets/* --title "大肥鱼桌面版 ${TAG}" --notes-file release-notes.md --latest
