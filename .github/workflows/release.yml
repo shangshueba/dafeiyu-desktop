@@ -118,7 +118,7 @@ jobs:
 
           > [!IMPORTANT]
           > **macOS 提示“‘大肥鱼’已损坏，无法打开”怎么办？**
-          > 本开源社区版已通过 `codesign --verify --deep --strict` 规范自签名，**安装包本身并未损坏**；由于未购买 Apple Developer 商业公证证书，浏览器下载后会附带 macOS 隔离标记并触发该系统提示。把应用拖入「应用程序（Applications）」后，打开终端执行以下一行命令即可立即正常打开：
+          > 本开源社区版已通过 `codesign --verify --deep --strict` 规范自签名，**安装包本身并未损坏**；由于未购买 Apple Developer 商业公证证书，浏览器下载后会附带 macOS 隔离标记并触发该拦截（较新系统不会在“隐私与安全性”里出现“仍要打开”）。将应用拖入「应用程序（Applications）」后，可直接点击下方代码块右上角按钮复制，或双击 `.dmg` 窗口内的 **`复制终端命令.txt`** 复制并在「终端」粘贴回车：
           > ```bash
           > xattr -cr /Applications/大肥鱼.app
           > ```
@@ -131,7 +131,7 @@ jobs:
 
           ## 首次打开提示说明
 
-          - **macOS**：如提示“已损坏，无法打开”或“无法验证开发者”，请将应用拖入「应用程序」后在终端运行 `xattr -cr /Applications/大肥鱼.app`（或在「系统设置 → 隐私与安全性」点击 **仍要打开**）。
+          - **macOS**：将应用拖入「应用程序」后，在终端执行 `xattr -cr /Applications/大肥鱼.app`（命令已附在 `.dmg` 窗口内的 `复制终端命令.txt` 中，双击即可复制）。
           - **Windows**：如遇 SmartScreen 提示，点击 **更多信息 → 仍要运行**。
 
           > **安全说明**：本发行包不含任何 API Key、Secret 或个人钱包地址；如需查看个人账户资产，请在软件内自行填入只读权限凭据，所有凭据均通过系统密钥库（macOS 钥匙串 / Windows DPAPI）本地加密保存。

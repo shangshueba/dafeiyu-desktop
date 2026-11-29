@@ -69,6 +69,32 @@
         "NSAppleEventsUsageDescription": "大肥鱼在您单击时读取当前浏览器标签页地址，以便在币安和 GMGN 页面自动展示对应账户数据。"
       }
     },
+    "dmg": {
+      "background": "build/dmg-bg.png",
+      "iconSize": 80,
+      "window": {
+        "width": 600,
+        "height": 456
+      },
+      "contents": [
+        {
+          "x": 160,
+          "y": 222
+        },
+        {
+          "x": 440,
+          "y": 222,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 300,
+          "y": 376,
+          "type": "file",
+          "path": "复制终端命令.txt"
+        }
+      ]
+    },
     "win": {
       "icon": "assets/icons/app-icon-win.ico",
       "requestedExecutionLevel": "asInvoker",
