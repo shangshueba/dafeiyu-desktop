@@ -32,6 +32,7 @@
   "build": {
     "appId": "com.dafeiyu.desktop",
     "productName": "大肥鱼",
+    "afterPack": "scripts/after-pack-mac.js",
     "electronLanguages": [
       "zh-CN",
       "en-US"

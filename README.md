@@ -48,6 +48,13 @@
 
 ## 下载与安装（Windows / macOS）
 
+> [!IMPORTANT]
+> **macOS 提示“‘大肥鱼’已损坏，无法打开”必看：**
+> 本开源社区版采用本地规范自签名（已通过 `codesign --verify --deep --strict` 完整性校验），**文件本身并未损坏**。因未购买付费 Apple 开发者公证证书，通过浏览器（Chrome / Safari 等）下载的文件会被 macOS 自动加上隔离属性而触发该拦截提示。拖入「应用程序」后，在**终端**执行以下一行命令即可正常打开：
+> ```bash
+> xattr -cr /Applications/大肥鱼.app
+> ```
+
 普通用户请直接前往 [GitHub Releases 最新版](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) 下载对应系统的安装包（**请勿使用源码页的 Download ZIP，该压缩包不含已构建的可执行文件**）：
 
 | 系统 / 架构 | 推荐安装包 | 说明 |
