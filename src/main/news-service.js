@@ -1,0 +1,533 @@
+/* Equation News (eqn.news) WebSocket + low-latency ETag REST service. */
+const EventEmitter = require('events');
+const WebSocket = require('ws');
+const newsCore = require('../shared/news-core');
+
+const WS_URL = 'wss://api.eqn.news/public/ws';
+const REST_BASE = 'https://api.eqn.news/public/v1/news';
+const FAST_FEED_URL = `${REST_BASE}?limit=25`;
+const FAST_POLL_MS = 2000;
+const FALLBACK_POLL_MS = 20000;
+const FULL_RECONCILE_MS = 60000;
+const PERSIST_DEBOUNCE_MS = 1500;
+const MAX_HISTORY = 200;
+
+function createNewsService({
+  historyStore,
+  getSettings,
+  fetcher = (...args) => fetch(...args),
+  WebSocketClass = WebSocket,
+  now = Date.now,
+  offlineMode = false,
+  fastPollMs = FAST_POLL_MS,
+  fallbackPollMs = FALLBACK_POLL_MS,
+  reconcileMs = FULL_RECONCILE_MS,
+  persistDebounceMs = PERSIST_DEBOUNCE_MS
+} = {}) {
+  const emitter = new EventEmitter();
+  const saved = historyStore?.read?.() || { items: [] };
+  let items = Array.isArray(saved.items)
+    ? saved.items.map(raw => newsCore.normalizeNewsItem(raw)).filter(Boolean).slice(0, MAX_HISTORY)
+    : [];
+
+  let running = false;
+  let ws = null;
+  let wsStatus = 'disconnected'; // disconnected | connecting | connected | error
+  let wsError = '';
+  let lastMessageAt = 0;
+  let lastSyncAt = 0;
+  let pingTimer = null;
+  let reconnectTimer = null;
+  let fastPollTimer = null;
+  let reconcileTimer = null;
+  let persistTimer = null;
+  let persistDirty = false;
+  let lastEmittedStatusSig = '';
+  let fastPollIntervalActive = 0;
+  let reconnectAttempt = 0;
+  let syncInFlight = null;
+  let fastPollInFlight = null;
+  let backoffUntil = 0;
+  const etagCache = new Map();
+
+  function flushPersist() {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    if (!persistDirty) return;
+    persistDirty = false;
+    historyStore?.write?.({ items: items.slice(0, MAX_HISTORY) });
+  }
+
+  function schedulePersist() {
+    persistDirty = true;
+    if (!persistDebounceMs || persistDebounceMs <= 0) {
+      flushPersist();
+      return;
+    }
+    if (persistTimer) return;
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      flushPersist();
+    }, persistDebounceMs);
+  }
+
+  function needsFastPoll() {
+    const settings = getSettings();
+    const channels = Array.isArray(settings?.newsChannels) && settings.newsChannels.length
+      ? settings.newsChannels
+      : ['main', 'binance'];
+    return wsStatus !== 'connected' || channels.some(ch => ch && ch !== 'main');
+  }
+
+  function emitStatusIfChanged() {
+    const status = getStatus();
+    const sig = `${status.wsStatus}|${status.wsError}|${status.totalCount}|${status.unreadCount}`;
+    if (sig === lastEmittedStatusSig) return;
+    lastEmittedStatusSig = sig;
+    emitter.emit('status', status);
+  }
+
+  function setStatus(status, error = '') {
+    wsStatus = status;
+    wsError = error;
+    scheduleTimers();
+    emitStatusIfChanged();
+  }
+
+  function getStatus() {
+    return {
+      wsStatus,
+      wsError,
+      lastMessageAt,
+      lastSyncAt,
+      totalCount: items.length,
+      unreadCount: items.filter(item => !item.read).length
+    };
+  }
+
+  function getState() {
+    return {
+      status: getStatus(),
+      items: items.slice(0, MAX_HISTORY)
+    };
+  }
+
+  function ingestItems(rawList, { defaultChannel = 'main', silent = false } = {}) {
+    if (!Array.isArray(rawList) || !rawList.length) return { added: 0, updated: 0 };
+    const settings = getSettings();
+    let added = 0;
+    let updated = 0;
+    const newlyPushed = [];
+
+    for (const raw of rawList) {
+      const normalized = newsCore.normalizeNewsItem(raw, { defaultChannel });
+      if (!normalized) continue;
+      const idx = newsCore.findSameItemIndex(items, normalized);
+      if (idx !== -1) {
+        const merged = newsCore.mergeNewsItem(items[idx], normalized);
+        if (JSON.stringify(merged) !== JSON.stringify(items[idx])) {
+          items[idx] = merged;
+          updated++;
+        }
+        continue;
+      }
+
+      if (silent) normalized.read = true;
+      items.push(normalized);
+      added++;
+
+      if (!silent && settings.newsEnabled) {
+        const verdict = newsCore.evaluateNewsItem(normalized, settings);
+        if (verdict.deliver) {
+          newlyPushed.push({
+            item: normalized,
+            priority: verdict.priority,
+            matchedKeywords: verdict.matchedKeywords
+          });
+        }
+      }
+    }
+
+    if (added || updated) {
+      items.sort((a, b) => b.timestampMs - a.timestampMs);
+      items = items.slice(0, MAX_HISTORY);
+    }
+
+    // Emit real-time desktop popup BEFORE synchronous disk persistence so Windows EPERM/rename retries never stall alerts.
+    for (const entry of newlyPushed) {
+      emitter.emit('push', entry);
+    }
+
+    if (added || updated) {
+      schedulePersist();
+      emitStatusIfChanged();
+      emitter.emit('update', getState());
+    }
+
+    return { added, updated };
+  }
+
+  async function fetchFeed(url, { timeoutMs = 8000 } = {}) {
+    if (now() < backoffUntil) {
+      return { skipped: true, items: [] };
+    }
+    const headers = { Accept: 'application/json' };
+    const cachedEtag = etagCache.get(url);
+    if (cachedEtag) {
+      headers['If-None-Match'] = cachedEtag;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetcher(url, {
+        method: 'GET',
+        headers,
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal
+      });
+      if (res.status === 304) {
+        return { notModified: true, items: [] };
+      }
+      if (res.status === 429) {
+        const retryRaw = Number(res.headers?.get?.('retry-after'));
+        const retrySec = Number.isFinite(retryRaw) ? retryRaw : 12;
+        const retryMs = Math.min(60000, Math.max(10000, retrySec * 1000));
+        backoffUntil = now() + retryMs;
+        return { rateLimited: true, items: [] };
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const nextEtag = res.headers?.get?.('etag');
+      if (nextEtag) {
+        etagCache.set(url, nextEtag);
+      }
+      const data = await res.json();
+      return { notModified: false, items: Array.isArray(data?.items) ? data.items : [] };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchChannel(channel, limit = 20) {
+    const url = `${REST_BASE}?channel=${encodeURIComponent(channel)}&limit=${limit}`;
+    const res = await fetchFeed(url, { timeoutMs: 10000 });
+    return res.items;
+  }
+
+  async function pollFast({ silent = false } = {}) {
+    if (offlineMode) return { synced: false, offline: true };
+    if (now() < backoffUntil) return { synced: false, rateLimited: true };
+    if (fastPollInFlight) return fastPollInFlight;
+    fastPollInFlight = (async () => {
+      try {
+        const res = await fetchFeed(FAST_FEED_URL, { timeoutMs: 5000 });
+        if (res.skipped || res.rateLimited) {
+          return { synced: false, rateLimited: Boolean(res.rateLimited) };
+        }
+        let added = 0;
+        let updated = 0;
+        if (!res.notModified && res.items.length) {
+          const ingested = ingestItems(res.items, { defaultChannel: 'main', silent });
+          added = ingested.added;
+          updated = ingested.updated;
+        }
+        lastSyncAt = now();
+        emitStatusIfChanged();
+        return { synced: true, notModified: Boolean(res.notModified), added, updated };
+      } catch (error) {
+        return { synced: false, error: error.message };
+      } finally {
+        fastPollInFlight = null;
+      }
+    })();
+    return fastPollInFlight;
+  }
+
+  async function syncNow({ silent = false } = {}) {
+    if (offlineMode) return { synced: false, offline: true };
+    if (now() < backoffUntil) return { synced: false, rateLimited: true };
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = (async () => {
+      const settings = getSettings();
+      const channels = Array.isArray(settings.newsChannels) && settings.newsChannels.length
+        ? settings.newsChannels
+        : ['main'];
+      const uniqueChannels = [...new Set(['main', ...channels])].slice(0, newsCore.AVAILABLE_CHANNELS.length);
+      try {
+        const results = await Promise.allSettled(
+          uniqueChannels.map(async ch => ({ ch, rows: await fetchChannel(ch, ch === 'main' ? 25 : 15) }))
+        );
+        let added = 0;
+        let updated = 0;
+        for (const r of results) {
+          if (r.status !== 'fulfilled') continue;
+          const res = ingestItems(r.value.rows, { defaultChannel: r.value.ch, silent });
+          added += res.added;
+          updated += res.updated;
+        }
+        lastSyncAt = now();
+        emitStatusIfChanged();
+        return { synced: true, added, updated };
+      } catch (error) {
+        return { synced: false, error: error.message };
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
+  }
+
+  function clearWsTimers() {
+    clearInterval(pingTimer);
+    pingTimer = null;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  function clearPollTimers() {
+    clearInterval(fastPollTimer);
+    fastPollTimer = null;
+    fastPollIntervalActive = 0;
+    clearInterval(reconcileTimer);
+    reconcileTimer = null;
+  }
+
+  function scheduleTimers() {
+    if (!running || offlineMode || !getSettings().newsEnabled) {
+      clearPollTimers();
+      return;
+    }
+    const desiredFastMs = needsFastPoll() ? fastPollMs : fallbackPollMs;
+    if (!fastPollTimer || fastPollIntervalActive !== desiredFastMs) {
+      clearInterval(fastPollTimer);
+      fastPollIntervalActive = desiredFastMs;
+      fastPollTimer = setInterval(() => {
+        if (running && getSettings().newsEnabled) {
+          pollFast({ silent: false }).catch(() => {});
+        }
+      }, desiredFastMs);
+    }
+    if (!reconcileTimer) {
+      reconcileTimer = setInterval(() => {
+        if (running && getSettings().newsEnabled) {
+          syncNow({ silent: false }).catch(() => {});
+        }
+      }, reconcileMs);
+    }
+  }
+
+  function scheduleReconnect() {
+    if (!running || offlineMode || !getSettings().newsEnabled) return;
+    clearTimeout(reconnectTimer);
+    const base = Math.min(30000, 1000 * Math.pow(2, reconnectAttempt));
+    const jitter = Math.round(Math.random() * 600);
+    reconnectAttempt = Math.min(reconnectAttempt + 1, 6);
+    reconnectTimer = setTimeout(() => {
+      connectWs();
+    }, base + jitter);
+  }
+
+  function connectWs() {
+    if (!running || offlineMode || !getSettings().newsEnabled) return;
+    if (ws && (ws.readyState === WebSocketClass.OPEN || ws.readyState === WebSocketClass.CONNECTING)) return;
+
+    clearWsTimers();
+    setStatus('connecting', '');
+
+    let socket;
+    try {
+      socket = new WebSocketClass(WS_URL, { handshakeTimeout: 10000 });
+    } catch (error) {
+      setStatus('error', error.message);
+      scheduleReconnect();
+      return;
+    }
+    ws = socket;
+
+    socket.on('open', () => {
+      if (ws !== socket || !running) return;
+      reconnectAttempt = 0;
+      lastMessageAt = now();
+      setStatus('connected', '');
+      pingTimer = setInterval(() => {
+        if (socket.readyState === WebSocketClass.OPEN) {
+          try { socket.send('ping'); } catch {}
+        }
+      }, 30000);
+    });
+
+    socket.on('message', rawData => {
+      if (ws !== socket || !running) return;
+      lastMessageAt = now();
+      const text = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+      if (text === 'pong' || text === 'ping') return;
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { return; }
+      if (parsed && typeof parsed === 'object') {
+        ingestItems([parsed], { defaultChannel: 'main', silent: false });
+      }
+    });
+
+    socket.on('error', err => {
+      if (ws !== socket) return;
+      setStatus('error', err?.message || 'WebSocket 连接异常');
+    });
+
+    socket.on('close', () => {
+      if (ws !== socket) return;
+      ws = null;
+      clearInterval(pingTimer);
+      pingTimer = null;
+      if (running && getSettings().newsEnabled) {
+        setStatus('disconnected', '');
+        scheduleReconnect();
+      } else {
+        setStatus('disconnected', '');
+      }
+    });
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    const settings = getSettings();
+    if (!settings.newsEnabled || offlineMode) return;
+
+    syncNow({ silent: items.length === 0 }).catch(() => {});
+    connectWs();
+    scheduleTimers();
+  }
+
+  function stop() {
+    running = false;
+    clearWsTimers();
+    clearPollTimers();
+    flushPersist();
+    if (ws) {
+      const target = ws;
+      ws = null;
+      try { target.terminate(); } catch {}
+    }
+    setStatus('disconnected', '');
+  }
+
+  function refreshConfig() {
+    const enabled = Boolean(getSettings().newsEnabled);
+    if (!enabled) {
+      stop();
+      return;
+    }
+    if (!running) {
+      start();
+    } else if (!offlineMode) {
+      scheduleTimers();
+      pollFast({ silent: false }).catch(() => {});
+      syncNow({ silent: false }).catch(() => {});
+    }
+  }
+
+  function reconnect() {
+    if (!running || offlineMode || !getSettings().newsEnabled) return;
+    if (ws) {
+      try { ws.terminate(); } catch {}
+      ws = null;
+    }
+    reconnectAttempt = 0;
+    connectWs();
+    syncNow({ silent: false }).catch(() => {});
+  }
+
+  function markRead(id) {
+    let changed = false;
+    for (const item of items) {
+      if (item.id === id && !item.read) {
+        item.read = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      schedulePersist();
+      emitStatusIfChanged();
+      emitter.emit('update', getState());
+    }
+    return getState();
+  }
+
+  function markAllRead() {
+    let changed = false;
+    for (const item of items) {
+      if (!item.read) {
+        item.read = true;
+        changed = true;
+      }
+    }
+    if (changed) {
+      schedulePersist();
+      emitStatusIfChanged();
+      emitter.emit('update', getState());
+    }
+    return getState();
+  }
+
+  function emitSamplePush() {
+    const item = newsCore.normalizeNewsItem({
+      no: Date.now() % 1000000,
+      time: new Date().toISOString(),
+      channels: ['main'],
+      source: '方程式新闻 · 演示',
+      zh: '【演示快讯】BTC 与 SOL 交易量显著放大，关注重要支撑位突破情况。',
+      en: 'Demo News: BTC and SOL volume surging.',
+      coins: ['BTC', 'SOL'],
+      url: 'https://eqn.news/'
+    });
+    ingestItems([item], { silent: true });
+    const entry = { item, priority: 'urgent', matchedKeywords: ['BTC', 'SOL'] };
+    emitter.emit('push', entry);
+    return entry;
+  }
+
+  function replayItem(id) {
+    const target = items.find(entry => entry.id === id);
+    if (!target) return null;
+    const evalRes = newsCore.evaluateNewsItem(target, getSettings());
+    const matchedKeywords = Array.isArray(evalRes?.matchedKeywords) ? evalRes.matchedKeywords : [];
+    const entry = {
+      item: { ...target },
+      priority: matchedKeywords.length ? 'urgent' : 'normal',
+      matchedKeywords,
+      forceReplay: true
+    };
+    emitter.emit('push', entry);
+    return entry;
+  }
+
+  return {
+    on: (...args) => emitter.on(...args),
+    off: (...args) => emitter.off(...args),
+    start,
+    stop,
+    reconnect,
+    refreshConfig,
+    pollFast,
+    syncNow,
+    flushPersist,
+    ingestItems,
+    markRead,
+    markAllRead,
+    replayItem,
+    getStatus,
+    getState,
+    emitSamplePush
+  };
+}
+
+module.exports = {
+  WS_URL,
+  REST_BASE,
+  FAST_FEED_URL,
+  FAST_POLL_MS,
+  FALLBACK_POLL_MS,
+  FULL_RECONCILE_MS,
+  createNewsService
+};

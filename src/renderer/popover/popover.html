@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>大肥鱼状态栏面板</title>
+  <link rel="stylesheet" href="popover.css">
+</head>
+<body>
+  <div class="popover-shell">
+    <!-- Card 1: Pet Control, Pocket Pill, Quick Actions & Size Slider -->
+    <section class="glass-card">
+      <div class="card-head">
+        <div class="head-title">
+          <img class="head-avatar" src="../../../assets/icons/whale-crisp-256.png" alt="">
+          <div>
+            <strong data-i18n="app.name">大肥鱼</strong>
+            <span class="sub-state" id="pop-pet-state">桌面陪伴中</span>
+          </div>
+        </div>
+        <input type="checkbox" id="pop-enabled" role="switch" aria-label="开启桌面桌宠">
+      </div>
+
+      <button type="button" id="pop-pocket-btn" class="hero-pill-btn">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+        <span id="pop-pocket-label">收进口袋休息</span>
+      </button>
+
+      <div class="quick-grid">
+        <button type="button" class="glass-pill-btn" data-cmd="binance">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg>
+          <span data-i18n="pop.cmdBinance">查币安</span>
+        </button>
+        <button type="button" class="glass-pill-btn" data-cmd="gmgn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+          <span data-i18n="pop.cmdGmgn">查 GMGN</span>
+        </button>
+        <button type="button" class="glass-pill-btn" data-cmd="ca">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <span data-i18n="pop.cmdCa">速查 CA</span>
+        </button>
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-head">
+          <span data-i18n="pop.size">宠物大小</span>
+          <strong id="pop-size-val">180 px</strong>
+        </div>
+        <div class="slider-row">
+          <svg class="slider-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/></svg>
+          <input type="range" id="pop-size-slider" min="100" max="280" step="5" aria-label="调整宠物大小">
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 2: Equation News, Price Sentinel & Click Mode -->
+    <section class="glass-card">
+      <div class="control-row">
+        <div class="row-label">
+          <span class="live-dot" id="pop-news-dot"></span>
+          <div>
+            <strong data-i18n="pop.news">方程式快讯</strong>
+            <small id="pop-news-sub">未连接</small>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" id="pop-dnd-chip" class="mini-chip">勿扰</button>
+          <input type="checkbox" id="pop-news-enabled" role="switch" aria-label="开启方程式快讯">
+        </div>
+      </div>
+
+      <div class="control-row">
+        <div class="row-label">
+          <span class="live-dot" id="pop-price-dot"></span>
+          <div>
+            <strong data-i18n="pop.alerts">行情异动哨兵</strong>
+            <small id="pop-price-sub">未连接</small>
+          </div>
+        </div>
+        <input type="checkbox" id="pop-alerts-enabled" role="switch" aria-label="开启行情异动哨兵">
+      </div>
+
+      <div class="mode-block">
+        <div class="mode-label" data-i18n="pop.clickMode">左键单击识别模式</div>
+        <div class="segmented-bar" id="pop-click-seg">
+          <button type="button" data-mode="auto" class="active" data-i18n="pop.modeAuto">智能</button>
+          <button type="button" data-mode="binance" data-i18n="pop.modeBinance">币安</button>
+          <button type="button" data-mode="gmgn" data-i18n="pop.modeGmgn">GMGN</button>
+          <button type="button" data-mode="companion" data-i18n="pop.modePat">摸头</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating More Menu -->
+    <div class="more-menu" id="pop-more-menu" hidden>
+      <div class="more-title" data-i18n="pop.moreSkins">切换皮肤</div>
+      <div id="pop-skins-list" class="more-skins"></div>
+      <div class="more-divider"></div>
+      <button type="button" class="more-item" id="pop-reset-pos" data-i18n="pop.resetPos">重置桌宠到右下角</button>
+      <button type="button" class="more-item" id="pop-open-news" data-i18n="pop.openNews">查看快讯收件箱 ↗</button>
+      <button type="button" class="more-item danger" id="pop-quit-btn" data-i18n="pop.quit">退出大肥鱼</button>
+    </div>
+
+    <!-- Bottom Utility Row -->
+    <footer class="pop-foot">
+      <span class="foot-meta" id="pop-foot-meta">v1.0.0 · 大肥鱼</span>
+      <div class="foot-btns">
+        <button type="button" class="circle-icon-btn" id="pop-home-btn" data-i18n-title="pop.openHomeTip" data-i18n-aria="pop.openHomeTip" title="打开大肥鱼的小屋" aria-label="打开小屋">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="circle-icon-btn" id="pop-more-btn" data-i18n-title="pop.moreTip" data-i18n-aria="pop.moreTip" title="更多选项" aria-label="更多选项">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../shared/i18n.js"></script>
+  <script src="../common/ui-motion.js"></script>
+  <script src="popover.js"></script>
+</body>
+</html>

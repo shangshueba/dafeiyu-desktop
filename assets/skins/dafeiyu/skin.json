@@ -1,0 +1,700 @@
+{
+  "schemaVersion": 1,
+  "id": "dafeiyu",
+  "name": "大肥鱼",
+  "author": "恶霸",
+  "description": "蓝发小鲸鱼女仆装，v1.2 原汁原味原画分层 60 FPS 骨骼动画：面容零抽搐，奔跑/跳跃/揉捏/拖拽全关节物理协调律动。",
+  "renderer": "layered-rig",
+  "atlas": "atlas.png",
+  "clickSound": "click.wav",
+  "grid": {
+    "cols": 4,
+    "rows": 3
+  },
+  "rig": {
+    "idle": {
+      "rect": [
+        42,
+        10,
+        301,
+        364
+      ],
+      "pad": 28,
+      "eyes": [
+        [
+          103,
+          165,
+          22,
+          14
+        ],
+        [
+          168,
+          170,
+          22,
+          14
+        ]
+      ],
+      "skinColor": "#fde8e0",
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/idle/tail.png",
+          "pivot": [
+            192,
+            306
+          ],
+          "z": 0
+        },
+        {
+          "id": "body",
+          "file": "rig/idle/body.png",
+          "pivot": [
+            150.5,
+            334.9
+          ],
+          "z": 1
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/idle/ahoge.png",
+          "pivot": [
+            157.4,
+            44.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "sleep": {
+      "rect": [
+        403,
+        72,
+        327,
+        302
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "body",
+          "file": "rig/sleep/body.png",
+          "pivot": [
+            163.5,
+            277.8
+          ],
+          "z": 2
+        }
+      ]
+    },
+    "pat": {
+      "rect": [
+        767,
+        12,
+        301,
+        362
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/pat/tail.png",
+          "pivot": [
+            192,
+            308
+          ],
+          "z": 0
+        },
+        {
+          "id": "body",
+          "file": "rig/pat/body.png",
+          "pivot": [
+            150.5,
+            333.0
+          ],
+          "z": 1
+        },
+        {
+          "id": "hands",
+          "file": "rig/pat/hands.png",
+          "pivot": [
+            148,
+            246
+          ],
+          "z": 3
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/pat/ahoge.png",
+          "pivot": [
+            122.6,
+            41.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "buy": {
+      "rect": [
+        1129,
+        7,
+        303,
+        367
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/buy/tail.png",
+          "pivot": [
+            204,
+            294
+          ],
+          "z": 0
+        },
+        {
+          "id": "leg_L",
+          "file": "rig/buy/leg_L.png",
+          "pivot": [
+            96,
+            318
+          ],
+          "z": 1
+        },
+        {
+          "id": "leg_R",
+          "file": "rig/buy/leg_R.png",
+          "pivot": [
+            180,
+            318
+          ],
+          "z": 2
+        },
+        {
+          "id": "body",
+          "file": "rig/buy/body.png",
+          "pivot": [
+            151.5,
+            337.6
+          ],
+          "z": 4
+        },
+        {
+          "id": "arm_L",
+          "file": "rig/buy/arm_L.png",
+          "pivot": [
+            94,
+            240
+          ],
+          "z": 5
+        },
+        {
+          "id": "arm_R",
+          "file": "rig/buy/arm_R.png",
+          "pivot": [
+            184,
+            240
+          ],
+          "z": 6
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/buy/ahoge.png",
+          "pivot": [
+            128.4,
+            44.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "profit": {
+      "rect": [
+        32,
+        380,
+        329,
+        345
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/profit/tail.png",
+          "pivot": [
+            196,
+            284
+          ],
+          "z": 0
+        },
+        {
+          "id": "leg_L",
+          "file": "rig/profit/leg_L.png",
+          "pivot": [
+            122,
+            286
+          ],
+          "z": 1
+        },
+        {
+          "id": "leg_R",
+          "file": "rig/profit/leg_R.png",
+          "pivot": [
+            168,
+            276
+          ],
+          "z": 2
+        },
+        {
+          "id": "body",
+          "file": "rig/profit/body.png",
+          "pivot": [
+            164.5,
+            317.4
+          ],
+          "z": 4
+        },
+        {
+          "id": "arm_L",
+          "file": "rig/profit/arm_L.png",
+          "pivot": [
+            94,
+            192
+          ],
+          "z": 5
+        },
+        {
+          "id": "arm_R",
+          "file": "rig/profit/arm_R.png",
+          "pivot": [
+            188,
+            200
+          ],
+          "z": 6
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/profit/ahoge.png",
+          "pivot": [
+            152.9,
+            40.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "close": {
+      "rect": [
+        403,
+        380,
+        304,
+        349
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/close/tail.png",
+          "pivot": [
+            112,
+            294
+          ],
+          "z": 0
+        },
+        {
+          "id": "body",
+          "file": "rig/close/body.png",
+          "pivot": [
+            152.0,
+            321.1
+          ],
+          "z": 1
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/close/ahoge.png",
+          "pivot": [
+            125.9,
+            38.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "comfort": {
+      "rect": [
+        766,
+        377,
+        292,
+        352
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "body",
+          "file": "rig/comfort/body.png",
+          "pivot": [
+            146.0,
+            323.8
+          ],
+          "z": 1
+        },
+        {
+          "id": "tissue",
+          "file": "rig/comfort/tissue.png",
+          "pivot": [
+            126,
+            224
+          ],
+          "z": 3
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/comfort/ahoge.png",
+          "pivot": [
+            126.5,
+            43.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "pout": {
+      "rect": [
+        1134,
+        374,
+        298,
+        355
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/pout/tail.png",
+          "pivot": [
+            202,
+            298
+          ],
+          "z": 0
+        },
+        {
+          "id": "leg_L",
+          "file": "rig/pout/leg_L.png",
+          "pivot": [
+            106,
+            314
+          ],
+          "z": 1
+        },
+        {
+          "id": "leg_R",
+          "file": "rig/pout/leg_R.png",
+          "pivot": [
+            176,
+            314
+          ],
+          "z": 2
+        },
+        {
+          "id": "body",
+          "file": "rig/pout/body.png",
+          "pivot": [
+            149.0,
+            326.6
+          ],
+          "z": 4
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/pout/ahoge.png",
+          "pivot": [
+            133.0,
+            44.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "alert": {
+      "rect": [
+        52,
+        730,
+        314,
+        344
+      ],
+      "pad": 28,
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/alert/tail.png",
+          "pivot": [
+            194,
+            252
+          ],
+          "z": 0
+        },
+        {
+          "id": "leg_R",
+          "file": "rig/alert/leg_R.png",
+          "pivot": [
+            148,
+            272
+          ],
+          "z": 1
+        },
+        {
+          "id": "leg_L",
+          "file": "rig/alert/leg_L.png",
+          "pivot": [
+            118,
+            272
+          ],
+          "z": 2
+        },
+        {
+          "id": "arm_R",
+          "file": "rig/alert/arm_R.png",
+          "pivot": [
+            174,
+            205
+          ],
+          "z": 3
+        },
+        {
+          "id": "body",
+          "file": "rig/alert/body.png",
+          "pivot": [
+            157.0,
+            316.5
+          ],
+          "z": 5
+        },
+        {
+          "id": "arm_L",
+          "file": "rig/alert/arm_L.png",
+          "pivot": [
+            82,
+            200
+          ],
+          "z": 6
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/alert/ahoge.png",
+          "pivot": [
+            105.0,
+            42.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "news": {
+      "rect": [
+        402,
+        732,
+        307,
+        345
+      ],
+      "pad": 28,
+      "eyes": [
+        [
+          111,
+          159,
+          18,
+          14
+        ],
+        [
+          173,
+          157,
+          18,
+          14
+        ]
+      ],
+      "skinColor": "#fde9e1",
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/news/tail.png",
+          "pivot": [
+            200,
+            296
+          ],
+          "z": 0
+        },
+        {
+          "id": "body",
+          "file": "rig/news/body.png",
+          "pivot": [
+            153.5,
+            317.4
+          ],
+          "z": 1
+        },
+        {
+          "id": "paper",
+          "file": "rig/news/paper.png",
+          "pivot": [
+            148,
+            232
+          ],
+          "z": 3
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/news/ahoge.png",
+          "pivot": [
+            139.9,
+            44.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "drag": {
+      "rect": [
+        762,
+        730,
+        313,
+        329
+      ],
+      "pad": 28,
+      "eyes": [
+        [
+          112,
+          149,
+          21,
+          17
+        ],
+        [
+          176,
+          143,
+          21,
+          17
+        ]
+      ],
+      "skinColor": "#fde9df",
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/drag/tail.png",
+          "pivot": [
+            212,
+            260
+          ],
+          "z": 0
+        },
+        {
+          "id": "leg_L",
+          "file": "rig/drag/leg_L.png",
+          "pivot": [
+            126,
+            268
+          ],
+          "z": 1
+        },
+        {
+          "id": "leg_R",
+          "file": "rig/drag/leg_R.png",
+          "pivot": [
+            174,
+            266
+          ],
+          "z": 2
+        },
+        {
+          "id": "body",
+          "file": "rig/drag/body.png",
+          "pivot": [
+            156.5,
+            302.7
+          ],
+          "z": 4
+        },
+        {
+          "id": "arm_L",
+          "file": "rig/drag/arm_L.png",
+          "pivot": [
+            116,
+            198
+          ],
+          "z": 5
+        },
+        {
+          "id": "arm_R",
+          "file": "rig/drag/arm_R.png",
+          "pivot": [
+            182,
+            196
+          ],
+          "z": 6
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/drag/ahoge.png",
+          "pivot": [
+            138.9,
+            43.5
+          ],
+          "z": 7
+        }
+      ]
+    },
+    "peek": {
+      "rect": [
+        1153,
+        734,
+        225,
+        343
+      ],
+      "pad": 28,
+      "eyes": [
+        [
+          128,
+          176,
+          20,
+          16
+        ],
+        [
+          194,
+          158,
+          17,
+          15
+        ]
+      ],
+      "skinColor": "#fdebe3",
+      "parts": [
+        {
+          "id": "tail",
+          "file": "rig/peek/tail.png",
+          "pivot": [
+            116,
+            292
+          ],
+          "z": 0
+        },
+        {
+          "id": "body",
+          "file": "rig/peek/body.png",
+          "pivot": [
+            112.5,
+            315.6
+          ],
+          "z": 1
+        },
+        {
+          "id": "ahoge",
+          "file": "rig/peek/ahoge.png",
+          "pivot": [
+            138.2,
+            43.5
+          ],
+          "z": 7
+        }
+      ]
+    }
+  },
+  "bubbleTheme": {
+    "stroke": "#243468",
+    "fill": "#ffffff",
+    "text": "#253858",
+    "accent": "#4667a7"
+  }
+}

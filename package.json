@@ -1,0 +1,107 @@
+{
+  "name": "dafeiyu-desktop",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "大肥鱼跨平台桌面陪伴桌宠（macOS / Windows）",
+  "homepage": "https://github.com/fh199601-oss/dafeiyu-desktop#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fh199601-oss/dafeiyu-desktop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fh199601-oss/dafeiyu-desktop/issues"
+  },
+  "main": "src/main/index.js",
+  "author": "恶霸",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "test:smoke": "node tests/electron-smoke.mjs",
+    "pack:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --dir",
+    "pack:win": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win --dir",
+    "dist:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac",
+    "dist:win": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.dafeiyu.desktop",
+    "productName": "大肥鱼",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "package.json",
+      "src/**/*",
+      "assets/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "assets/icons/app-icon-mac.icns",
+      "artifactName": "dafeiyu-${version}-mac-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "大肥鱼在您单击时读取当前浏览器标签页地址，以便在币安和 GMGN 页面自动展示对应账户数据。"
+      }
+    },
+    "win": {
+      "icon": "assets/icons/app-icon-win.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "大肥鱼",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052",
+      "artifactName": "dafeiyu-${version}-win-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "dafeiyu-${version}-win-portable.${ext}"
+    }
+  }
+}

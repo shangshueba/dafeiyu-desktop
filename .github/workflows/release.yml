@@ -1,0 +1,134 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    name: Build macOS (arm64 + x64)
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build macOS DMG & ZIP
+        run: npm run dist:mac
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dist
+          if-no-files-found: error
+          path: |
+            dist/dafeiyu-*-mac-*.dmg
+            dist/dafeiyu-*-mac-*.zip
+
+  build-win:
+    name: Build Windows (setup + portable)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build Windows NSIS & Portable
+        run: npm run dist:win
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          if-no-files-found: error
+          path: |
+            dist/dafeiyu-*-win-*.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-mac, build-win]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify artifacts and generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lh release-assets
+          (cd release-assets && sha256sum dafeiyu-* | sort -k2 > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.0' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<EOF
+          # 大肥鱼桌面版 ${TAG}（macOS / Windows）
+
+          开源透明的跨平台桌面陪伴宠，内置 **6 套主题皮肤**（大肥鱼 60 FPS 分层骨骼、CZ、一姐、老马、皮衣黄、懂王）、**方程式新闻实时快讯**、**币安行情哨兵**、**剪贴板 CA 速查** 与 **GMGN / 币安只读小账本**。
+
+          ## 安装包选择
+
+          - **macOS (Apple Silicon M1–M4)**：`dafeiyu-*-mac-arm64.dmg`（或 `dafeiyu-*-mac-arm64.zip`）
+          - **macOS (Intel 芯片)**：`dafeiyu-*-mac-x64.dmg`（或 `dafeiyu-*-mac-x64.zip`）
+          - **Windows 10 / 11 (64 位 安装版)**：`dafeiyu-*-win-setup.exe`
+          - **Windows 10 / 11 (64 位 绿色便携版)**：`dafeiyu-*-win-portable.exe`
+          - **校验文件**：`SHA256SUMS.txt`
+
+          ## 首次打开提示说明（未签名开源构建）
+
+          - **macOS**：首次打开如遇未签名开发者提示，请在「系统设置 → 隐私与安全性」点击 **仍要打开**，或在终端执行 \`xattr -cr /Applications/大肥鱼.app\`。
+          - **Windows**：如遇 SmartScreen 提示，点击 **更多信息 → 仍要运行**。
+
+          > **安全说明**：本发行包不含任何 API Key、Secret 或个人钱包地址；如需查看个人账户资产，请在软件内自行填入只读权限凭据，所有凭据均通过系统密钥库（macOS 钥匙串 / Windows DPAPI）本地加密保存。
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --title "大肥鱼桌面版 ${TAG}" --notes-file release-notes.md --draft=false --latest
+          else
+            gh release create "$TAG" release-assets/* --title "大肥鱼桌面版 ${TAG}" --notes-file release-notes.md --latest
+          fi

@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "musk",
+  "name": "老马",
+  "author": "大肥鱼官方",
+  "description": "标志性黑色 X 外套配牛仔裤，To the Moon 火箭、星舰与狗狗币梗王风格桌宠。",
+  "renderer": "standard-atlas",
+  "atlas": "atlas.png",
+  "clickSound": "click.wav",
+  "grid": {
+    "cols": 4,
+    "rows": 3
+  },
+  "bubbleTheme": {
+    "stroke": "#18202c",
+    "fill": "#f9fbff",
+    "text": "#111827",
+    "accent": "#1d4ed8"
+  },
+  "phrases": {
+    "idle": [
+      "First principles thinking. 今天发哪个 Meme？",
+      "To the Moon! 火箭燃料加满了吗？",
+      "刚刷完 X 时间线，看看链上有什么硬核创新。",
+      "Much desktop. Very companion. Wow."
+    ],
+    "sleep": [
+      "在工厂地板上小睡五分钟……",
+      "火星时区到了休息时间，Zzz……",
+      "星舰自动驾驶中，我先打个盹。"
+    ],
+    "pat": [
+      "Haha, appreciate the good vibes!",
+      "哈哈，感觉就像刚拿下一次完美发射回收。",
+      "Nice one，再来点灵感发射！"
+    ],
+    "buy": [
+      "To the Moon! 火箭点火准备升空！",
+      "All systems nominal，直接上车看发射！",
+      "Much hype! Let's go!"
+    ],
+    "profit": [
+      "BOOM! 星舰成功入轨！彩带发射！",
+      "To the Mars & Beyond！这波起飞太丝滑！",
+      "Haha yes!! 收获满满的发射胜利！"
+    ],
+    "close": [
+      "Booster caught smoothly. 本次任务完美着陆。",
+      "收工脱帽致敬，下一轮测试见。",
+      "任务日志归档完毕，准备下次发射。"
+    ],
+    "comfort": [
+      "Even Starship exploded a few times before success.",
+      "别慌，先用纸巾擦擦汗，迭代测试总会有波折。",
+      "保持幽默感，只要不退场就能等来下一次成功发射。"
+    ],
+    "pout": [
+      "Excuse me? X 账号限流都没这么点过我！",
+      "别连击了，我在想下一个大更新呢，哼！",
+      "Too many pings! 暂停一下让我喘口气。"
+    ],
+    "alert": [
+      "BREAKING on X! 快来看看这条爆炸性动态！",
+      "全速冲刺！这条突发情报太关键了！",
+      "火箭级突发消息抵达，马上点击查看！"
+    ],
+    "news": [
+      "刷一会儿 X 今日头条，全是重磅科技与行情。",
+      "让我们用第一性原理读一读这份新闻。",
+      "Meme 与公告齐飞，看看发生了什么新鲜事。"
+    ],
+    "drag": [
+      "Whoa! 是谁启动了零重力拖拽模式？！",
+      "我在漂浮了！要把 X 总部搬到哪块屏幕？",
+      "别把我拽飞出地球大气层呀！"
+    ],
+    "peek": [
+      "Just checking what you're building today...",
+      "悄悄从 X 角落探头，盯盘别忘了喝水。",
+      "Haha spotted me! 我在这边看火箭发射呢。"
+    ],
+    "newsUrgent": [
+      "X 全网热议！你的关键词刚刚命中一条猛料！",
+      "火箭级突发快讯！快看一眼这条重磅更新！"
+    ],
+    "priceUp": [
+      "To the Moon!! 目标价已被火箭突破！",
+      "价格起飞提醒！这曲线比星舰升空还猛！"
+    ],
+    "priceDown": [
+      "Rapid Unscheduled Disassembly... 先拿张纸巾冷静看。",
+      "回调预警！系好安全带，注意控制风险。"
+    ],
+    "caReady": [
+      "CA 合约扫描完成，点击可直达池子详情！",
+      "合约数据已经同步上来，注意防夹与安全核验。"
+    ]
+  }
+}

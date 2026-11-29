@@ -1,0 +1,147 @@
+# 大肥鱼桌面版（Dafeiyu Desktop）v1.0.0
+
+> 跨平台透明桌面陪伴宠 · 6 套高精内置皮肤 · 方程式新闻实时快讯 · 币安行情哨兵 · 剪贴板 CA 速查 · GMGN / 币安只读小账本（支持 macOS & Windows）
+
+[![Release](https://img.shields.io/github/v/release/fh199601-oss/dafeiyu-desktop?label=Release)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-blue)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Author X](https://img.shields.io/badge/Author-%40shangshuss-black)](https://x.com/shangshuss)
+
+[下载最新正式版 (Win / Mac)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) · [作者的 X (@shangshuss)](https://x.com/shangshuss) · [旧版浏览器插件仓库](https://github.com/fh199601-oss/dafeiyu)
+
+![大肥鱼桌面版 v1.0.0 宣传总图](promo/dafeiyu-v1.0-promo-poster.png)
+
+---
+
+## 项目简介
+
+**大肥鱼桌面版** 是一款基于 Electron 构建的开源跨平台桌宠工具，为链上冲狗玩家与二级交易者提供轻量、不打扰、可直达核心信息面的桌面陪伴体验：
+
+- 保留「大肥鱼」v0.1 原画分层立绘与 WebGL 局部网格骨骼（60 FPS 物理晃尾、眼神追随、呆毛轻摆与经典“叽”音效）。
+- 内置 **6 套高精主题皮肤**（大肥鱼、CZ、一姐、老马、皮衣黄、懂王），并支持导入符合 `4×3` 图集规范的自定义皮肤包。
+- 开箱即用：行情、快讯、CA 速查均无需填写任何 API Key；如需要查看个人资产与盈亏，可按需配置**只读权限**的 Binance 或 GMGN API。
+
+---
+
+## 核心功能一览
+
+1. **透明不抢焦点桌面陪伴 & 12 种互动动作**
+   - macOS / Windows 双端置顶悬浮，仅在鼠标悬停角色、气泡或菜单时响应，其余区域完全点击穿透。
+   - 支持跨显示器自由拖拽与坐标记忆、收进口袋休息、状态栏快捷面板、5 套工作台配色主题、中英双语切换。
+   - 12 套互动动作：待机、打盹、摸头害羞、看报、落袋欢呼、递纸安慰、连点气鼓鼓、拎起摆腿、角落探头等。
+2. **剪贴板 CA 自动 / 快捷速查**
+   - 自动识别 EVM（`0x...`）与 Solana 合约地址或常见行情链接（GMGN / DexScreener 等），严格过滤聊天文本、交易哈希与本地路径防误触。
+   - 支持手动快捷键（默认 `Cmd/Ctrl + Shift + X`）、右键菜单或小屋触发，查看实时池子价格/流动性并一键跳转 GMGN / DexScreener。
+3. **方程式新闻（Equation News）实时快讯**
+   - 免 API Key 直连官方 WebSocket（`wss://api.eqn.news/public/ws`）与多频道 REST 补漏。
+   - 支持频道订阅、关键词/币种高亮强提醒、屏蔽词降噪、AI 中文要点与收件箱历史重播。
+4. **价格异动哨兵**
+   - 免 Key 直连币安公开行情流监控自选币对，支持目标价突破/跌破与短时急涨急跌告警。
+   - 触发拉升时联动桌宠跳跃欢呼，大幅回调时自动切换递纸安慰动作。
+5. **前台窗口智能感知 + GMGN / 币安只读小账本**
+   - 单击桌宠时自动感知当前前台窗口：看 **Binance** 网页或币安桌面客户端时自动查币安总资产与 UTC 今日盈亏估算；看 **GMGN** 网页时自动识别当前链并查主币余额与 1 日已实现盈亏；其余场景摸头陪伴。
+   - 内置冷却防限频与缓存机制，可在设置中改为固定模式或按网站分流。
+6. **可插拔皮肤系统**
+   - 支持一键切换内置皮肤或导入第三方文件夹皮肤包（含专属动作图集、主题配色、语录与点击音效），并具备路径穿越防护。
+
+---
+
+## 下载与安装（Windows / macOS）
+
+普通用户请直接前往 [GitHub Releases 最新版](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) 下载对应系统的安装包（**请勿使用源码页的 Download ZIP，该压缩包不含已构建的可执行文件**）：
+
+| 系统 / 架构 | 推荐安装包 | 说明 |
+| --- | --- | --- |
+| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.0.0-mac-arm64.dmg` | 推荐安装镜像（也提供免镜像 `dafeiyu-1.0.0-mac-arm64.zip`） |
+| **macOS (Intel 芯片)** | `dafeiyu-1.0.0-mac-x64.dmg` | 推荐安装镜像（也提供免镜像 `dafeiyu-1.0.0-mac-x64.zip`） |
+| **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.0.0-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
+| **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.0.0-win-portable.exe` | 免安装单文件，双击即可运行 |
+| **完整性校验** | `SHA256SUMS.txt` | 所有构建产物的 SHA-256 校验清单 |
+
+### macOS 安装与首次打开指引
+
+1. 根据 Mac 芯片型号下载 `mac-arm64`（M 系列）或 `mac-x64`（Intel）对应的 `.dmg`（或 `.zip`）。
+2. 双击打开 `.dmg`，将 **大肥鱼** 拖入 **Applications（应用程序）** 文件夹。
+3. **关于未签名提示**：本开源版本未购买 Apple 商业开发者签名证书，首次打开如提示“无法验证开发者 / 已损坏”，可通过以下任一方式正常打开：
+   - **图形界面**：尝试打开后，前往「系统设置 → 隐私与安全性」，在底部找到“大肥鱼”并点击 **仍要打开**。
+   - **终端命令**：打开终端执行一次隔离属性清理即可：
+     ```bash
+     xattr -cr /Applications/大肥鱼.app
+     ```
+4. **浏览器前台感知授权（可选）**：首次在 Chrome / Edge / Safari 页面单击桌宠时，macOS 会弹出一次“自动化”授权框以读取当前活动标签页地址，点击“允许”即可实现看盘页面自动分流；若暂不授权，程序会自动回退为窗口标题识别。
+
+### Windows 安装与首次打开指引
+
+1. **安装版**：下载并运行 `dafeiyu-1.0.0-win-setup.exe`，按向导完成安装即可（不强制管理员权限）。
+2. **绿色版**：下载 `dafeiyu-1.0.0-win-portable.exe`，放到任意文件夹双击直接运行。
+3. **关于 SmartScreen 提示**：由于开源版本未购买商业代码签名证书，首次运行如弹出 Windows Defender SmartScreen 提示，点击 **更多信息 → 仍要运行**。
+
+### 校验安装包完整性（可选）
+
+```bash
+# macOS
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+```
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\dafeiyu-1.0.0-win-setup.exe -Algorithm SHA256
+```
+
+---
+
+## 账户 API 配置说明（可选 · 仅限只读）
+
+- **不填任何 API 也能使用全部桌面陪伴、方程式新闻、行情异动哨兵和 CA 速查功能。**
+- 若需启用个人资产小账本，请打开软件内「小屋 → 账户数据」自行填写：
+  - **币安（Binance）**：在币安官方 API 管理页创建仅勾选 **允许读取（Enable Reading）** 的系统生成 API Key & Secret。**切勿开启现货/合约交易、划转或提币权限。**
+  - **GMGN**：填入 GMGN 只读 API Key，并按链填写需要统计的公开钱包地址。**绝不要填入任何钱包私钥、助记词或签名凭据。**
+
+---
+
+## 安全与隐私承诺
+
+- **零内置凭据**：本仓库源码与所有发行包均经过隐私审计，**不包含**任何开发者的 API Key、Secret、个人钱包地址、浏览器记录或本地配置。
+- **本地系统级加密存储**：您在客户端内填写的 API 凭据仅保存在本机用户目录，并调用 Electron `safeStorage`（macOS 钥匙串 / Windows DPAPI）加密保护，不会上传至任何第三方服务器。
+- **纯直连架构**：所有行情、新闻、合约与账户只读请求均从本机直接连接对应服务官网接口，无任何中转代理或遥测统计。
+- **软件内检查更新**：小屋右上角“检查更新”按钮仅以只读方式请求本仓库公开的 GitHub Releases 元数据，自动匹配当前系统与芯片架构的安装包并跳转下载。
+
+---
+
+## 从源码运行与自行打包
+
+环境要求：**Node.js 20+**（推荐 Node 22 LTS）与 npm。
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/fh199601-oss/dafeiyu-desktop.git
+cd dafeiyu-desktop
+
+# 2. 安装依赖
+npm ci
+
+# 3. 运行单元测试与 Electron 冒烟测试
+npm test
+npm run test:smoke
+
+# 4. 本地启动桌面版
+npm start
+```
+
+### 自行构建发行安装包
+
+```bash
+# macOS (生成 arm64 + x64 DMG 与 ZIP 到 dist/)
+npm run dist:mac
+
+# Windows (建议在 Windows 环境运行，生成 NSIS 安装包与便携版到 dist/)
+npm run dist:win
+```
+
+---
+
+## 相关项目与开源协议
+
+- 旧版浏览器陪伴扩展归档仓库：[fh199601-oss/dafeiyu](https://github.com/fh199601-oss/dafeiyu)
+- 本项目基于 [MIT License](LICENSE) 开源。
+- 作者：恶霸（X: [@shangshuss](https://x.com/shangshuss)）

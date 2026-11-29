@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title></title>
+  <link rel="stylesheet" href="pet.css">
+</head>
+<body>
+  <div id="pet-world" class="world">
+    <div class="pet" id="pet-box">
+      <div class="motion" id="pet-motion">
+        <canvas class="rig-canvas" id="pet-canvas" aria-hidden="true"></canvas>
+      </div>
+      <button class="hit" id="pet-hit" data-i18n-aria="pet.hitAria" aria-label="大肥鱼：单击摸头或查账，拖动搬家，右键打开菜单"></button>
+    </div>
+
+    <button class="pocket" id="pet-pocket" data-i18n-title="pet.pocketTip" data-i18n-aria="pet.pocketTip" title="叫大肥鱼出来" aria-label="展开大肥鱼" hidden>
+      <img src="../../../assets/icons/whale-crisp-256.png" alt="" width="34" height="34">
+    </button>
+
+    <div class="bubble" id="pet-bubble" role="status" aria-live="polite" hidden>
+      <svg class="bubble-outline" id="bubble-outline" viewBox="0 0 320 200" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M160 5C245 3 310 41 313 91C316 139 246 180 155 180C148 180 141 180 134 179C127 194 101 196 91 181C88 177 88 174 87 171C39 157 7 127 6 93C4 46 70 7 160 5Z" />
+      </svg>
+      <svg class="bubble-thoughts" id="bubble-thoughts" viewBox="0 0 240 36" aria-hidden="true">
+        <ellipse id="bubble-dot-big" cx="104" cy="10" rx="8.8" ry="6" />
+        <ellipse id="bubble-dot-small" cx="122" cy="27" rx="5.4" ry="4" />
+      </svg>
+      <small id="bubble-head"></small>
+      <button class="bubble-close" id="bubble-close" data-i18n-aria="common.close" aria-label="关闭气泡">×</button>
+      <div class="bubble-body" id="bubble-body"></div>
+      <div class="bubble-actions" id="bubble-actions" hidden></div>
+    </div>
+
+    <div class="menu" id="pet-menu" hidden>
+      <div class="menu-head">
+        <strong data-i18n="pet.menuTitle">大肥鱼工作台</strong>
+        <button id="menu-close" data-i18n-aria="common.close" aria-label="关闭菜单">×</button>
+      </div>
+      <div class="menu-quick">
+        <button data-quick="binance" data-i18n="pop.cmdBinance">查币安</button>
+        <button data-quick="gmgn" data-i18n="pop.cmdGmgn">查 GMGN</button>
+        <button data-quick="ca" data-i18n="pop.cmdCa">速查 CA</button>
+        <button data-quick="news" data-i18n="pet.quickNews">最新快讯</button>
+      </div>
+      <div class="menu-section-label" data-i18n="pet.menuPoses">互动表情与体验动作</div>
+      <div class="menu-grid" id="menu-grid"></div>
+      <div class="menu-foot">
+        <button data-tool="home" data-i18n="pet.menuHome">打开小屋 ↗</button>
+        <button data-tool="collapse" data-i18n="pet.menuCollapse">收进口袋</button>
+        <button data-tool="dnd" id="menu-dnd-btn" data-i18n="pet.menuDnd">快讯勿扰</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../shared/alerts-core.js"></script>
+  <script src="../../shared/news-core.js"></script>
+  <script src="../../shared/ca-core.js"></script>
+  <script src="../../shared/core.js"></script>
+  <script src="../../shared/pet-bounds.js"></script>
+  <script src="../../shared/i18n.js"></script>
+  <script src="../../shared/finance-core.js"></script>
+  <script src="../common/sprite.js"></script>
+  <script src="../common/motion.js"></script>
+  <script src="../common/original-mesh.js"></script>
+  <script src="../common/rig.js"></script>
+  <script src="../common/ui-motion.js"></script>
+  <script src="pet.js"></script>
+</body>
+</html>

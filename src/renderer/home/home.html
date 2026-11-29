@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>大肥鱼的小屋</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="../../../assets/icons/app-icon-mac-256.png">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body class="home-body">
+  <aside class="sidebar">
+    <div class="window-drag-strip" aria-hidden="true"></div>
+    <a class="brand" href="#room">
+      <img class="brand-mark" src="../../../assets/icons/app-icon-mac-256.png" alt="">
+      <span><b data-i18n="app.name">大肥鱼</b><small data-i18n="app.subtitle">跨平台桌面桌宠</small></span>
+    </a>
+
+    <div class="sidebar-caption" data-i18n="nav.caption">工作台</div>
+    <nav class="sidebar-nav" id="sidebar-nav" data-i18n-aria="nav.aria" aria-label="小屋导航">
+      <button data-tab="room" class="nav-item active" aria-current="page">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/></svg>
+        <span data-i18n="nav.room">宠物小屋</span>
+      </button>
+      <button data-tab="skins" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+        <span data-i18n="nav.skins">皮肤与动作</span>
+      </button>
+      <button data-tab="news" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        <span data-i18n="nav.news">方程式快讯</span>
+        <em id="nav-news-badge" hidden>0</em>
+      </button>
+      <button data-tab="alerts" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 9 11l4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        <span data-i18n="nav.alerts">盯盘与 CA</span>
+      </button>
+      <button data-tab="finance" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
+        <span data-i18n="nav.finance">账户数据</span>
+      </button>
+      <button data-tab="settings" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav.settings">陪伴设置</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-bottom-row">
+        <div class="sidebar-status">
+          <span class="status-dot" id="sidebar-pet-dot"></span>
+          <span id="sidebar-status-text">桌面陪伴运行中</span>
+        </div>
+        <a class="author-x-btn magnetic-btn" id="author-x-link" href="https://x.com/shangshuss" aria-label="X" data-tip-i18n="tip.authorX">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.835L0 1.154h7.594l5.243 6.932 6.064-6.933zm-1.29 19.495h2.039L6.487 3.24H4.3L17.611 20.648z"/></svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <main id="main-content" tabindex="-1">
+    <header class="topbar">
+      <div class="topbar-drag">
+        <span id="breadcrumb">宠物小屋</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="check-updates" class="icon-circle-btn magnetic-btn" data-i18n-aria="topbar.checkUpdates" data-tip-i18n="topbar.checkUpdates" aria-label="检查更新">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang="zh" class="active">中</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-scroll" id="main-scroll">
+      <div class="main-scroll-inner">
+        <!-- 1. 宠物小屋 -->
+    <section id="tab-room" class="tab-panel">
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="room.eyebrow">DESKTOP COMPANION · A LITTLE COMPANY</div>
+        <div class="heading-row">
+          <h1 data-i18n="room.h1">大肥鱼，常驻你的桌面角落。</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.roomHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="room-layout">
+        <div class="room-card">
+          <div class="room-card-top">
+            <span class="label-with-tip">
+              <i class="status-dot"></i><strong id="room-skin-name">大肥鱼</strong> <span data-i18n="room.online">在线陪伴</span>
+              <button type="button" class="help-tip" data-tip-i18n="tip.roomStage" aria-label="?">?</button>
+            </span>
+            <span class="pill-badge" id="pose-badge">待机晃尾</span>
+          </div>
+          <div id="pet-stage" class="pet-stage">
+            <div class="stage-orbit orbit-one"></div>
+            <div class="stage-orbit orbit-two"></div>
+            <span class="stage-star star-one">✦</span>
+            <span class="stage-star star-two">✧</span>
+            <div class="stage-ground"></div>
+            <canvas id="room-canvas" class="stage-canvas"></canvas>
+            <button id="room-hit" class="stage-hit" aria-label="点击摸头或拖动交互"></button>
+            <p class="stage-whisper" id="stage-whisper">在这里，慢半拍也没关系。</p>
+          </div>
+        </div>
+
+        <div class="room-side">
+          <div class="card intro-card">
+            <span class="eyebrow" data-i18n="room.liveEyebrow">LIVE STATUS</span>
+            <h2 data-i18n="room.liveTitle">陪伴与感知状态</h2>
+            <div class="switch-row">
+              <div class="switch-label-group">
+                <label for="opt-enabled" data-i18n="room.petSwitch">桌面桌宠开关</label>
+                <button type="button" class="help-tip" data-tip-i18n="tip.roomSwitch" aria-label="?">?</button>
+              </div>
+              <input id="opt-enabled" type="checkbox" data-setting="enabled" role="switch">
+            </div>
+            <div class="status-mini-grid">
+              <div class="status-mini-item">
+                <span data-i18n="room.statNewsWs">方程式 WS</span>
+                <strong id="room-news-status">未连接</strong>
+              </div>
+              <div class="status-mini-item">
+                <span data-i18n="room.statPriceWs">行情哨兵 WS</span>
+                <strong id="room-price-status">未连接</strong>
+              </div>
+              <div class="status-mini-item">
+                <span data-i18n="room.statSkin">当前皮肤</span>
+                <strong id="room-active-skin">大肥鱼</strong>
+              </div>
+              <div class="status-mini-item">
+                <span data-i18n="room.statVault">凭据安全</span>
+                <strong id="room-enc-short">钥匙串加密</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="card quick-card">
+            <h3>
+              <span class="label-with-tip">
+                <span data-i18n="room.quickTitle">互动试玩</span>
+                <button type="button" class="help-tip" data-tip-i18n="tip.roomQuick" aria-label="?">?</button>
+              </span>
+              <span class="sub-badge" data-i18n="room.quickSync">同步到桌面宠</span>
+            </h3>
+            <div class="quick-actions">
+              <button class="magnetic-btn" data-play="pat">♡<span data-i18n="room.act.pat">摸摸头</span></button>
+              <button class="magnetic-btn" data-play="profit">✧<span data-i18n="room.act.profit">落袋欢呼</span></button>
+              <button class="magnetic-btn" data-play="comfort">☁<span data-i18n="room.act.comfort">递纸安慰</span></button>
+              <button class="magnetic-btn" data-play="alert">!<span data-i18n="room.act.alert">急报冲刺</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-destinations">
+        <button class="destination-card magnetic-btn" data-goto="news">
+          <span class="destination-icon">⚡</span>
+          <span><strong data-i18n="room.dest.newsTitle">方程式新闻快讯</strong><small id="room-news-summary">实时 WS 推送 · 频道过滤与关键词高亮</small></span>
+          <b aria-hidden="true">→</b>
+        </button>
+        <button class="destination-card magnetic-btn" data-goto="alerts">
+          <span class="destination-icon">◎</span>
+          <span><strong data-i18n="room.dest.alertsTitle">盯盘哨兵与 CA 速查</strong><small id="room-alerts-summary">币安公开行情监控 · 剪贴板 CA 一键直达</small></span>
+          <b aria-hidden="true">→</b>
+        </button>
+        <button class="destination-card magnetic-btn" data-goto="finance">
+          <span class="destination-icon">▤</span>
+          <span><strong data-i18n="room.dest.financeTitle">GMGN 与币安小账本</strong><small data-i18n="room.dest.financeSub">只读账户数据 · 桌面单击自动分流</small></span>
+          <b aria-hidden="true">→</b>
+        </button>
+        <button class="destination-card magnetic-btn" data-goto="skins">
+          <span class="destination-icon">✦</span>
+          <span><strong data-i18n="room.dest.skinsTitle">皮肤衣橱与 12 姿态</strong><small data-i18n="room.dest.skinsSub">内置大肥鱼 · 支持导入本地皮肤包</small></span>
+          <b aria-hidden="true">→</b>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 方程式快讯 -->
+    <section id="tab-news" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="news.eyebrow">EQUATION NEWS · REAL-TIME FEED</div>
+        <div class="heading-row">
+          <h1 data-i18n="news.h1">方程式新闻，第一时间拍拍你。</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.newsHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="ws-status-pill" id="news-ws-pill"><i class="dot"></i><span>未连接</span></div>
+          <label class="inline-switch">
+            <span data-i18n="news.enable">开启快讯推送</span>
+            <input type="checkbox" data-setting="newsEnabled" role="switch">
+          </label>
+          <label class="inline-switch">
+            <span data-i18n="news.dnd">勿扰（仅收件箱）</span>
+            <input type="checkbox" data-setting="newsDnd" role="switch">
+          </label>
+          <div class="toolbar-spacer"></div>
+          <button type="button" id="news-sync-btn" class="secondary magnetic-btn" data-i18n="news.sync">立即同步</button>
+          <button type="button" id="news-demo-btn" class="secondary magnetic-btn" data-i18n="news.demo">模拟桌宠弹窗</button>
+          <button type="button" id="news-read-all-btn" class="primary magnetic-btn" data-i18n="news.readAll">全部标为已读</button>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="card">
+          <h3 data-i18n="news.channelsTitle">订阅频道与过滤</h3>
+          <div class="channel-grid" id="news-channels-grid"></div>
+          <div class="setting-block">
+            <div class="label-with-tip">
+              <label data-i18n="news.highlightLabel">高亮强提醒词</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.newsHighlight" aria-label="?">?</button>
+            </div>
+            <div id="news-highlight-tags"></div>
+          </div>
+          <div class="setting-block">
+            <div class="label-with-tip">
+              <label data-i18n="news.blockLabel">屏蔽词</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.newsBlock" aria-label="?">?</button>
+            </div>
+            <div id="news-block-tags"></div>
+          </div>
+          <div class="split-row">
+            <label class="setting-block">
+              <span data-i18n="news.openTargetLabel">点击原文打开</span>
+              <select data-setting="newsOpenTarget">
+                <option value="eqn" data-i18n="news.openEqn">方程式详情页 (eqn.news)</option>
+                <option value="source" data-i18n="news.openSource">原始来源 (推文 / 公告)</option>
+              </select>
+            </label>
+            <label class="setting-block range-row">
+              <span><span data-i18n="news.bubbleSecLabel">普通快讯气泡时长</span> <b id="news-seconds-val">8 秒</b></span>
+              <input type="range" min="3" max="30" step="1" data-setting="newsBubbleSeconds">
+            </label>
+          </div>
+        </div>
+
+        <div class="card news-inbox-card">
+          <div class="inbox-header">
+            <h3><span data-i18n="news.inboxTitle">快讯收件箱</span> <span class="soft-tag" id="news-unread-count">0 条未读</span></h3>
+            <input type="search" id="news-search" data-i18n-placeholder="news.searchPh" placeholder="搜索标题、币种或来源…">
+          </div>
+          <div class="pill-filter-row" id="news-filter-tabs">
+            <button type="button" class="filter-pill active" data-news-filter="all" data-i18n="news.filter.all">全部</button>
+            <button type="button" class="filter-pill" data-news-filter="unread" data-i18n="news.filter.unread">未读</button>
+            <button type="button" class="filter-pill" data-news-filter="main" data-i18n="news.filter.main">主频道</button>
+            <button type="button" class="filter-pill" data-news-filter="binance" data-i18n="news.filter.binance">币安</button>
+            <button type="button" class="filter-pill" data-news-filter="tradfi" data-i18n="news.filter.tradfi">TradFi</button>
+          </div>
+          <div id="news-list" class="news-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 盯盘与 CA -->
+    <section id="tab-alerts" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="alerts.eyebrow">MARKET SENTINEL &amp; CA LOOKUP</div>
+        <div class="heading-row">
+          <h1 data-i18n="alerts.h1">价格异动哨兵 · 剪贴板 CA 速查</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.alertsHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="ws-status-pill" id="price-ws-pill"><i class="dot"></i><span>未连接</span></div>
+          <label class="inline-switch">
+            <span data-i18n="alerts.enable">启用行情哨兵</span>
+            <input type="checkbox" data-setting="alertsEnabled" role="switch">
+          </label>
+          <label class="inline-switch">
+            <span data-i18n="alerts.dnd">哨兵勿扰</span>
+            <input type="checkbox" data-setting="alertsDnd" role="switch">
+          </label>
+          <div class="toolbar-spacer"></div>
+          <button type="button" id="alert-demo-up" class="secondary magnetic-btn" data-i18n="alerts.demoUp">演示急涨欢呼</button>
+          <button type="button" id="alert-demo-down" class="secondary magnetic-btn" data-i18n="alerts.demoDown">演示急跌安慰</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head-inline">
+          <h3 class="label-with-tip">
+            <span data-i18n="alerts.watchTitle">自选币对实时监控</span>
+            <button type="button" class="help-tip" data-tip-i18n="tip.alertsWatch" aria-label="?">?</button>
+          </h3>
+          <form id="watch-symbols-form" class="inline-compact-form">
+            <input id="watch-symbols-input" data-i18n-placeholder="alerts.watchPh" placeholder="如：BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT">
+            <button type="submit" class="secondary" data-i18n="alerts.watchUpdate">更新自选</button>
+          </form>
+        </div>
+        <div id="ticker-cards-grid" class="ticker-grid"></div>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="card">
+          <h3 data-i18n="alerts.addRuleTitle">添加提醒规则</h3>
+          <div class="segmented-tabs" id="rule-type-tabs">
+            <button type="button" class="active" data-rule-type="target" data-i18n="alerts.tabTarget">目标价突破 / 跌破</button>
+            <button type="button" data-rule-type="volatility" data-i18n="alerts.tabVol">短时急涨 / 急跌</button>
+          </div>
+          <form id="alert-rule-form" class="rule-form">
+            <div class="form-grid-2">
+              <div class="field-group">
+                <div class="label-with-tip">
+                  <label for="rule-symbol" data-i18n="alerts.symbolLabel">币对</label>
+                  <button type="button" class="help-tip" data-tip-i18n="tip.alertsSymbol" aria-label="?">?</button>
+                </div>
+                <input id="rule-symbol" data-i18n-placeholder="alerts.symbolPh" placeholder="如 BTC 或 SOLUSDT" required>
+              </div>
+              <label><span data-i18n="alerts.directionLabel">触发方向</span>
+                <select id="rule-direction">
+                  <option value="above" data-i18n="alerts.dir.above">突破上方</option>
+                  <option value="below" data-i18n="alerts.dir.below">跌破下方</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-grid-2" id="rule-target-fields">
+              <label><span data-i18n="alerts.targetPriceLabel">目标价格 (USDT)</span><input id="rule-target-price" type="number" step="any" min="0" data-i18n-placeholder="alerts.targetPricePh" placeholder="例如 100000"></label>
+              <label><span data-i18n="alerts.repeatLabel">触发频率</span>
+                <select id="rule-repeat">
+                  <option value="once" data-i18n="alerts.repeatOnce">仅触发一次（触发后自动暂停）</option>
+                  <option value="cooldown" data-i18n="alerts.repeatCooldown">每 5 分钟冷却后可再触发</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-grid-2" id="rule-volatility-fields" hidden>
+              <label><span data-i18n="alerts.windowLabel">时间窗口（分钟）</span><input id="rule-window" type="number" min="1" max="60" value="5"></label>
+              <label><span data-i18n="alerts.thresholdLabel">波动阈值（%）</span><input id="rule-threshold" type="number" step="0.1" min="0.1" max="500" value="3"></label>
+            </div>
+            <button type="submit" class="primary magnetic-btn" data-i18n="alerts.addBtn">添加哨兵规则</button>
+          </form>
+
+          <div class="rule-list-section">
+            <h4 data-i18n="alerts.rulesTitle">已配置规则</h4>
+            <div id="alert-rules-list" class="rules-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head-inline">
+            <h3 data-i18n="ca.title">CA 合约地址一键速查</h3>
+            <label class="inline-switch">
+              <span data-i18n="ca.autoClipboard">剪贴板自动识别弹窗</span>
+              <button type="button" class="help-tip" data-tip-i18n="tip.caAutoClipboard" aria-label="?">?</button>
+              <input id="opt-ca-auto-clipboard" type="checkbox" data-setting="caAutoClipboard" role="switch">
+            </label>
+          </div>
+          <p class="important-note" id="ca-privacy-note">当前为手动模式：仅在你点击按钮或按快捷键时读取剪贴板，绝不静默监控。</p>
+          <form id="ca-lookup-form" class="ca-lookup-form">
+            <input id="ca-input" data-i18n-placeholder="ca.inputPh" placeholder="粘贴 EVM 0x... / Solana CA 或 GMGN / DexScreener 链接" spellcheck="false" autocomplete="off">
+            <button type="submit" id="ca-search-btn" class="primary magnetic-btn" data-i18n="ca.searchBtn">查询 CA</button>
+            <button type="button" id="ca-clip-btn" class="secondary magnetic-btn" data-i18n="ca.clipBtn">读剪贴板速查</button>
+          </form>
+
+          <div id="ca-result-card" class="ca-result-card" hidden></div>
+          <div class="ca-history-wrap">
+            <h4 data-i18n="ca.historyTitle">最近查询记录</h4>
+            <div id="ca-history-list" class="ca-history-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 账户数据 -->
+    <section id="tab-finance" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="finance.eyebrow">YOUR LITTLE ACCOUNT BOOK</div>
+        <h1 data-i18n="finance.h1">行情之外，看看自己的小账本。</h1>
+        <p class="security-keep" data-i18n="finance.securityKeep">本地系统加密（macOS 钥匙串 / Windows DPAPI）保存 · 查询全程只读</p>
+      </div>
+
+      <div class="finance-toolbar">
+        <div class="account-tabs" id="account-tabs" role="tablist">
+          <button id="account-tab-gmgn" data-account="gmgn" role="tab" aria-selected="true">GMGN <small data-i18n="finance.gmgnTabSub">链上钱包</small></button>
+          <button id="account-tab-binance" data-account="binance" role="tab" aria-selected="false"><span data-i18n="finance.binanceTabTitle">币安</span> <small data-i18n="finance.binanceTabSub">交易所账户</small></button>
+        </div>
+        <button class="text-link" data-goto="settings" data-i18n="finance.clickRuleLink">设置单击智能识别规则 →</button>
+      </div>
+
+      <div class="card account-card" id="gmgn-settings" data-account-panel="gmgn">
+        <div class="gmgn-heading">
+          <div>
+            <span class="eyebrow">GMGN</span>
+            <h3 class="label-with-tip">
+              <span data-i18n="finance.gmgnTitle">链上钱包余额与 1 日已实现</span>
+              <button type="button" class="help-tip" data-tip-i18n="tip.financeGmgn" aria-label="?">?</button>
+            </h3>
+          </div>
+          <span id="gmgn-badge" class="soft-tag">未配置</span>
+        </div>
+
+        <div class="gmgn-layout">
+          <form id="gmgn-form" autocomplete="off">
+            <div class="label-with-tip">
+              <label for="gmgn-key" data-i18n="finance.keyLabel">GMGN API Key</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.financeKey" aria-label="?">?</button>
+            </div>
+            <div class="gmgn-key-field">
+              <input id="gmgn-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="粘贴你的 GMGN API Key">
+              <button type="button" id="gmgn-reveal" aria-pressed="false" data-i18n="finance.show">显示</button>
+            </div>
+
+            <label for="gmgn-wallet-chain" data-i18n="finance.walletChain">填写哪个网络的钱包</label>
+            <select id="gmgn-wallet-chain"></select>
+
+            <div class="label-with-tip">
+              <label for="gmgn-addresses" data-i18n="finance.addressesLabel">钱包公开地址</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.financeAddresses" aria-label="?">?</button>
+            </div>
+            <textarea id="gmgn-addresses" rows="5" spellcheck="false" autocomplete="off" data-i18n-placeholder="finance.addressesPh" placeholder="粘贴公开钱包地址，每行一个"></textarea>
+
+            <label for="gmgn-default-chain" data-i18n="finance.defaultChain">非 GMGN 页面默认网络</label>
+            <select id="gmgn-default-chain"></select>
+
+            <div class="btn-row">
+              <button type="submit" id="gmgn-submit-btn" class="primary magnetic-btn" data-i18n="finance.saveAndTest">保存并检测</button>
+              <button type="button" id="gmgn-save" class="secondary" data-i18n="finance.saveOnly">仅保存</button>
+              <button type="button" id="gmgn-test" class="secondary" data-i18n="finance.retest">重新检测</button>
+              <button type="button" id="gmgn-clear" class="secondary danger-outline" data-i18n="finance.clearApi">清除 API</button>
+            </div>
+            <p class="important-note" data-i18n="finance.gmgnImportant">只需读取权限。请勿填写私钥、助记词或交易签名密钥。</p>
+          </form>
+
+          <div class="result-panel">
+            <span class="eyebrow" data-i18n="finance.connEyebrow">CONNECTION STATUS</span>
+            <h4 id="gmgn-result-title">等待配置</h4>
+            <p id="gmgn-feedback" class="microcopy">填写 API Key 和公开地址后点击“保存并检测”。</p>
+            <div id="gmgn-wallet-chains" class="tag-list"></div>
+            <small id="gmgn-scope" class="microcopy"></small>
+            <small id="gmgn-tested-at" class="microcopy"></small>
+            <div class="btn-row" style="margin-top:14px">
+              <button type="button" id="gmgn-export" class="secondary" data-i18n="finance.exportReport">导出检测报告</button>
+              <button type="button" id="gmgn-open-site" class="ghost-btn" data-i18n="finance.openGmgnAi">前往 gmgn.ai/ai ↗</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card account-card" id="binance-settings" data-account-panel="binance" hidden>
+        <div class="gmgn-heading">
+          <div>
+            <span class="eyebrow">BINANCE</span>
+            <h3 class="label-with-tip">
+              <span data-i18n="finance.binanceTitle">交易所总资产与今日盈亏</span>
+              <button type="button" class="help-tip" data-tip-i18n="tip.financeBinance" aria-label="?">?</button>
+            </h3>
+          </div>
+          <span id="binance-badge" class="soft-tag">未配置</span>
+        </div>
+
+        <label class="setting-block">
+          <span data-i18n="finance.binanceView">币安气泡显示内容</span>
+          <select data-setting="binanceView" id="binance-view">
+            <option value="daily-pnl" data-i18n="finance.bv.dailyPnl">总资产 ＋ 今日总盈亏（默认，UTC 估算）</option>
+            <option value="spot-daily" data-i18n="finance.bv.spotDaily">总资产 ＋ 现货今日估算（UTC）</option>
+            <option value="assets-pnl" data-i18n="finance.bv.assetsPnl">账户总资产估值 ＋ USDT 合约持仓浮盈</option>
+            <option value="assets" data-i18n="finance.bv.assets">账户总资产估值 ＋ 其中现货估值</option>
+            <option value="futures" data-i18n="finance.bv.futures">USDT 合约权益 ＋ 持仓浮盈</option>
+          </select>
+        </label>
+
+        <div class="gmgn-layout">
+          <form id="binance-form" autocomplete="off">
+            <label for="binance-key" data-i18n="finance.binanceKeyLabel">API Key</label>
+            <input id="binance-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="系统生成的 API Key">
+            <label for="binance-secret" data-i18n="finance.binanceSecretLabel">Secret Key</label>
+            <input id="binance-secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="配套的 Secret Key">
+            <div class="btn-row">
+              <button type="submit" id="binance-submit-btn" class="primary magnetic-btn" data-i18n="finance.binanceSaveTest">保存并检测币安</button>
+              <button type="button" id="binance-test" class="secondary" data-i18n="finance.binanceRetest">重新检测币安</button>
+              <button type="button" id="binance-clear" class="secondary danger-outline" data-i18n="finance.clearApi">清除 API</button>
+            </div>
+            <p class="important-note" data-i18n="finance.binanceImportant">请仅开启只读（Enable Reading）权限，切勿勾选交易或提现。</p>
+            <div class="btn-row">
+              <button type="button" class="ghost-btn" id="binance-open-api" data-i18n="finance.binanceOpenApi">打开币安 API 管理 ↗</button>
+            </div>
+          </form>
+
+          <div class="result-panel">
+            <span class="eyebrow" data-i18n="finance.connEyebrow">CONNECTION STATUS</span>
+            <h4 data-i18n="finance.binanceConnTitle">币安只读连接状态</h4>
+            <div id="binance-feedback" class="microcopy">填写只读密钥后点击保存并检测。</div>
+            <p id="binance-scope" class="microcopy" style="margin-top:10px"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 皮肤与动作 -->
+    <section id="tab-skins" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="skins.eyebrow">WARDROBE &amp; 12 EXPRESSIONS</div>
+        <div class="heading-row">
+          <h1 data-i18n="skins.h1">皮肤衣橱与动作图鉴</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.skinsHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head-inline">
+          <h3 class="label-with-tip">
+            <span data-i18n="skins.installedTitle">已安装皮肤</span>
+            <button type="button" class="help-tip" data-tip-i18n="skins.installedTip" aria-label="?">?</button>
+          </h3>
+          <button type="button" id="import-skin-btn" class="primary magnetic-btn" data-i18n="skins.importBtn">导入本地皮肤文件夹…</button>
+        </div>
+        <div id="skins-grid" class="skins-grid"></div>
+        <details class="help-details">
+          <summary data-i18n="skins.guideTitle">如何自制并导入新角色皮肤包？</summary>
+          <p data-i18n="skins.guideBody">新建一个文件夹，放入两份文件：1）atlas.png（4 列 × 3 行透明 PNG，按待机/睡觉/摸头/打气/欢呼/谢幕/安慰/鼓脸/急报/读报/拎起/探头排列）；2）skin.json（配置 id、name、renderer: "standard-atlas"、atlas: "atlas.png" 与可选 bubbleTheme / clickSound）。点击右上角“导入本地皮肤文件夹”即可应用。</p>
+        </details>
+      </div>
+
+      <div class="actions-layout">
+        <div id="action-gallery" class="action-gallery"></div>
+        <aside class="gallery-preview-card">
+          <span class="eyebrow">LIVE STAGE</span>
+          <h3 data-i18n="skins.previewTitle">动作预览舞台</h3>
+          <div class="gallery-stage" id="gallery-stage">
+            <canvas id="gallery-canvas" class="stage-canvas"></canvas>
+            <button id="gallery-hit" class="stage-hit" aria-label="预览舞台交互"></button>
+          </div>
+          <div class="btn-row" style="justify-content:center;margin-top:10px">
+            <select id="demo-chain" style="width:auto">
+              <option value="bsc" data-i18n="skins.chainBsc">体验 BSC</option>
+              <option value="solana" data-i18n="skins.chainSol">体验 Solana</option>
+            </select>
+            <button type="button" id="stop-action" class="secondary" data-i18n="skins.stopBtn">回到待机</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 6. 陪伴设置 -->
+    <section id="tab-settings" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="settings.eyebrow">PREFERENCES &amp; SHORTCUTS</div>
+        <div class="heading-row">
+          <h1 data-i18n="settings.h1">让陪伴，刚刚好。</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.settingsHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head-inline">
+          <h3 class="label-with-tip">
+            <span data-i18n="settings.contextTitle">前台网页感知与单击分流</span>
+            <button type="button" class="help-tip" data-tip-i18n="tip.settingsContext" aria-label="?">?</button>
+          </h3>
+          <button type="button" id="test-context-btn" class="secondary magnetic-btn" data-i18n="settings.contextTest">测试当前前台识别</button>
+        </div>
+        <div id="context-test-result" class="important-note" hidden></div>
+
+        <label class="setting-block">
+          <span data-i18n="settings.clickModeLabel">单击模式</span>
+          <select data-setting="clickMode" id="click-mode">
+            <option value="auto" data-i18n="settings.cm.auto">智能感知当前前台窗口（默认）</option>
+            <option value="gmgn" data-i18n="settings.cm.gmgn">任意窗口均固定显示 GMGN 数据</option>
+            <option value="binance" data-i18n="settings.cm.binance">任意窗口均固定显示币安数据</option>
+            <option value="companion" data-i18n="settings.cm.companion">只摸摸头 · 普通陪伴</option>
+          </select>
+        </label>
+
+        <div class="form-grid-3" id="site-click-rules">
+          <label><span data-i18n="settings.whenGmgn">当正在看 GMGN 网页</span>
+            <select data-setting="clickGmgn">
+              <option value="gmgn" data-i18n="settings.opt.gmgnAuto">查 GMGN 数据（自动识别链）</option>
+              <option value="binance" data-i18n="settings.opt.binance">查币安数据</option>
+              <option value="companion" data-i18n="settings.opt.companionShort">普通陪伴</option>
+            </select>
+          </label>
+          <label><span data-i18n="settings.whenBinance">当正在看币安网页 / 客户端</span>
+            <select data-setting="clickBinance">
+              <option value="binance" data-i18n="settings.opt.binance">查币安数据</option>
+              <option value="gmgn" data-i18n="settings.opt.gmgn">查 GMGN 数据</option>
+              <option value="companion" data-i18n="settings.opt.companionShort">普通陪伴</option>
+            </select>
+          </label>
+          <label><span data-i18n="settings.whenOther">在其他网页或软件</span>
+            <select data-setting="clickOther">
+              <option value="companion" data-i18n="settings.opt.companion">普通陪伴（摸头）</option>
+              <option value="gmgn" data-i18n="settings.opt.gmgn">查 GMGN 数据</option>
+              <option value="binance" data-i18n="settings.opt.binance">查币安数据</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-layout">
+        <div class="card">
+          <h3 data-i18n="settings.appearanceTitle">外观与窗口行为</h3>
+          <div class="setting-block">
+            <div class="label-with-tip">
+              <span data-i18n="settings.themeLabel">界面主题配色</span>
+              <button type="button" class="help-tip" data-tip-i18n="tip.uiTheme" aria-label="?">?</button>
+            </div>
+            <div class="theme-picker" id="theme-picker" role="group" aria-label="Theme">
+              <button type="button" class="theme-swatch-btn" data-theme-id="obsidian"><i style="--swatch:#181c24"></i><span data-i18n="settings.theme.obsidian">极简黑</span></button>
+              <button type="button" class="theme-swatch-btn" data-theme-id="whale"><i style="--swatch:#3b6fd8"></i><span data-i18n="settings.theme.whale">鲸鱼蓝</span></button>
+              <button type="button" class="theme-swatch-btn" data-theme-id="emerald"><i style="--swatch:#0f8a5f"></i><span data-i18n="settings.theme.emerald">翡翠绿</span></button>
+              <button type="button" class="theme-swatch-btn" data-theme-id="amber"><i style="--swatch:#c47e0a"></i><span data-i18n="settings.theme.amber">黑金琥珀</span></button>
+              <button type="button" class="theme-swatch-btn" data-theme-id="crimson"><i style="--swatch:#c42848"></i><span data-i18n="settings.theme.crimson">绯红玫瑰</span></button>
+            </div>
+          </div>
+          <label class="range-row setting-block">
+            <span><span data-i18n="settings.sizeLabel">宠物大小</span> <b id="size-value">180 px</b></span>
+            <input type="range" min="100" max="280" step="5" data-setting="size">
+          </label>
+          <div class="setting-block">
+            <span data-i18n="settings.posLabel">位置快速归位</span>
+            <div class="segmented-tabs" id="position-buttons">
+              <button type="button" data-position="left" data-i18n="settings.posLeft">移到左下角</button>
+              <button type="button" data-position="right" data-i18n="settings.posRight">移到右下角</button>
+            </div>
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-always-on-top" data-i18n="settings.alwaysOnTop">始终置顶</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.alwaysOnTop" aria-label="?">?</button>
+            </div>
+            <input id="opt-always-on-top" type="checkbox" data-setting="alwaysOnTop" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-hide-fullscreen" data-i18n="settings.hideFullscreen">全屏应用时自动隐藏</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.hideFullscreen" aria-label="?">?</button>
+            </div>
+            <input id="opt-hide-fullscreen" type="checkbox" data-setting="hideOnFullscreen" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-launch-login" data-i18n="settings.launchAtLogin">开机自动启动</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.launchAtLogin" aria-label="?">?</button>
+            </div>
+            <input id="opt-launch-login" type="checkbox" data-setting="launchAtLogin" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-collapsed" data-i18n="settings.collapsed">收进口袋</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.collapsed" aria-label="?">?</button>
+            </div>
+            <input id="opt-collapsed" type="checkbox" data-setting="collapsed" role="switch">
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="settings.behaviorTitle">动作、声音与全局快捷键</h3>
+          <label class="setting-block">
+            <span data-i18n="settings.energyLabel">日常活泼程度</span>
+            <select data-setting="energy">
+              <option value="quiet" data-i18n="settings.energy.quiet">安静陪伴 · 只呼吸和互动</option>
+              <option value="gentle" data-i18n="settings.energy.gentle">温柔陪伴 · 偶尔探头、打盹</option>
+              <option value="lively" data-i18n="settings.energy.lively">活泼一点 · 更常做小动作</option>
+            </select>
+          </label>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-click-sound" data-i18n="settings.clickSound">单击音效</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.clickSound" aria-label="?">?</button>
+            </div>
+            <input id="opt-click-sound" type="checkbox" data-setting="interactionSound" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-alert-sound" data-i18n="settings.alertSound">重要提醒提示音</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.alertSound" aria-label="?">?</button>
+            </div>
+            <input id="opt-alert-sound" type="checkbox" data-setting="sound" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-reduced-motion" data-i18n="settings.reducedMotion">减少动态效果</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.reducedMotion" aria-label="?">?</button>
+            </div>
+            <input id="opt-reduced-motion" type="checkbox" data-setting="reducedMotion" role="switch">
+          </div>
+          <div class="switch-row">
+            <div class="switch-label-group">
+              <label for="opt-shortcuts-enabled" data-i18n="settings.shortcutsEnable">启用全局快捷键</label>
+              <button type="button" class="help-tip" data-tip-i18n="tip.shortcutsEnable" aria-label="?">?</button>
+            </div>
+            <input id="opt-shortcuts-enabled" type="checkbox" data-setting="shortcutsEnabled" role="switch">
+          </div>
+          <div class="form-grid-2">
+            <label><span data-i18n="settings.scCa">速查剪贴板 CA</span><input data-setting="shortcutCaLookup" placeholder="CommandOrControl+Shift+X"></label>
+            <label><span data-i18n="settings.scToggle">显示/隐藏桌宠</span><input data-setting="shortcutTogglePet" data-i18n-placeholder="settings.scEmptyPh" placeholder="留空不启用"></label>
+            <label><span data-i18n="settings.scBinance">快速查币安</span><input data-setting="shortcutBinance" data-i18n-placeholder="settings.scEmptyPh" placeholder="留空不启用"></label>
+            <label><span data-i18n="settings.scGmgn">快速查 GMGN</span><input data-setting="shortcutGmgn" data-i18n-placeholder="settings.scEmptyPh" placeholder="留空不启用"></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+        <footer>
+          <span class="footer-brand-wrap">
+            <span data-i18n="footer.brand">大肥鱼桌面版 · Windows &amp; macOS</span>
+            <span class="footer-ver-sep" aria-hidden="true">·</span>
+            <span class="footer-version">v<b id="app-version">1.0.0</b></span>
+          </span>
+          <span id="footer-encryption"></span>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="update-dialog" class="update-dialog">
+    <button type="button" class="update-close" id="update-close" data-i18n-aria="common.close" aria-label="关闭">×</button>
+    <h2 data-i18n="update.title">检查大肥鱼更新</h2>
+    <p class="update-current" id="update-current"></p>
+    <p class="update-status" id="update-status"></p>
+    <p class="update-hint" id="update-hint"></p>
+    <div class="update-actions">
+      <button type="button" class="primary" id="update-download" data-i18n="update.download" hidden>前往下载安装包</button>
+      <a href="#" id="update-release-link" data-i18n="update.releaseLink">查看 GitHub 发布页 ↗</a>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="../../shared/alerts-core.js"></script>
+  <script src="../../shared/news-core.js"></script>
+  <script src="../../shared/ca-core.js"></script>
+  <script src="../../shared/core.js"></script>
+  <script src="../../shared/i18n.js"></script>
+  <script src="../../shared/finance-core.js"></script>
+  <script src="../common/sprite.js"></script>
+  <script src="../common/motion.js"></script>
+  <script src="../common/original-mesh.js"></script>
+  <script src="../common/rig.js"></script>
+  <script src="../common/ui-motion.js"></script>
+  <script src="home.js"></script>
+</body>
+</html>

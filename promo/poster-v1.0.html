@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>大肥鱼桌面版 v1.0.0 — 发布宣传总图</title>
+  <style>
+    :root {
+      --bg: #080c17;
+      --surface: rgba(17, 25, 44, 0.82);
+      --border: rgba(148, 178, 235, 0.16);
+      --ink: #f4f7ff;
+      --muted: #a4b3cf;
+      --dim: #7989a8;
+      --whale: #4f8eff;
+      --gold: #f5b836;
+      --crimson: #ff5670;
+      --green: #22c55e;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    .poster {
+      position: relative;
+      width: 1200px;
+      padding: 28px 32px 26px;
+      background:
+        radial-gradient(640px 420px at 14% 6%, rgba(56, 130, 255, 0.22), transparent 70%),
+        radial-gradient(560px 380px at 84% 12%, rgba(245, 184, 54, 0.16), transparent 72%),
+        radial-gradient(580px 420px at 88% 36%, rgba(255, 86, 112, 0.15), transparent 72%),
+        radial-gradient(700px 480px at 22% 88%, rgba(34, 197, 94, 0.10), transparent 70%),
+        linear-gradient(180deg, #090e1b 0%, #0b1121 55%, #070b14 100%);
+      overflow: hidden;
+    }
+    .poster::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 178, 235, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 178, 235, 0.045) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.25) 100%);
+      pointer-events: none;
+    }
+    .content { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 18px; }
+
+    /* 1. HERO */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 456px;
+      gap: 22px;
+      align-items: stretch;
+      padding: 22px 24px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(19, 29, 53, 0.92) 0%, rgba(12, 18, 34, 0.92) 100%);
+      border: 1px solid rgba(148, 185, 255, 0.22);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+    .eyebrow-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .release-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, rgba(79, 142, 255, 0.22), rgba(245, 184, 54, 0.18));
+      border: 1px solid rgba(130, 178, 255, 0.38);
+      font-size: 12px;
+      font-weight: 700;
+      color: #e6f0ff;
+      letter-spacing: 0.2px;
+    }
+    .release-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+    .hero-title {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .hero-title h1 {
+      font-size: 46px;
+      font-weight: 850;
+      line-height: 1.08;
+      letter-spacing: -0.6px;
+      background: linear-gradient(135deg, #ffffff 10%, #cce0ff 55%, #ffd98a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-title span {
+      font-size: 18px;
+      font-weight: 700;
+      color: #88a4d4;
+      letter-spacing: 0.6px;
+    }
+    .hero-sub {
+      font-size: 16.5px;
+      line-height: 1.48;
+      color: #d6e2f7;
+      font-weight: 500;
+    }
+    .hero-sub strong { color: #ffd670; font-weight: 700; }
+    .hero-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .hero-chip {
+      padding: 5px 11px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd9f2;
+    }
+
+    .hero-stage {
+      position: relative;
+      border-radius: 18px;
+      background:
+        radial-gradient(160px 140px at 18% 58%, rgba(245, 184, 54, 0.28), transparent 72%),
+        radial-gradient(180px 160px at 50% 48%, rgba(79, 142, 255, 0.30), transparent 72%),
+        radial-gradient(160px 140px at 82% 58%, rgba(255, 86, 112, 0.26), transparent 72%),
+        linear-gradient(180deg, #f9fbff 0%, #eef3fc 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: inset 0 1px 0 #ffffff, 0 12px 32px rgba(0, 0, 0, 0.35);
+      padding: 12px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .trio-row {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      align-items: end;
+      gap: 4px;
+      height: 174px;
+    }
+    .trio-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+    }
+    .trio-item img {
+      max-width: 100%;
+      max-height: 152px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 14px rgba(20, 32, 60, 0.18));
+    }
+    .trio-item.center img { max-height: 168px; }
+    .trio-labels {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .trio-lbl {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 750;
+      padding: 3px 6px;
+      border-radius: 99px;
+      background: rgba(24, 34, 58, 0.08);
+      color: #1f2b44;
+    }
+    .trio-lbl.gold { background: rgba(245, 184, 54, 0.22); color: #6a4500; }
+    .trio-lbl.blue { background: rgba(59, 130, 246, 0.16); color: #19458f; }
+    .trio-lbl.rose { background: rgba(244, 63, 94, 0.16); color: #8c1732; }
+
+    /* SECTION HEADER */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sec-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .sec-badge {
+      padding: 3px 9px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 750;
+      background: rgba(245, 184, 54, 0.2);
+      border: 1px solid rgba(245, 184, 54, 0.45);
+      color: #ffd97a;
+    }
+    .sec-badge.blue {
+      background: rgba(79, 142, 255, 0.18);
+      border-color: rgba(79, 142, 255, 0.42);
+      color: #9dc2ff;
+    }
+    .sec-note {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+
+    /* 2. SKINS SECTION */
+    .skins-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .vip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .vip-card {
+      display: grid;
+      grid-template-columns: 172px 1fr;
+      gap: 16px;
+      padding: 15px 16px;
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .vip-card.cz {
+      background: linear-gradient(135deg, rgba(35, 28, 12, 0.94) 0%, rgba(18, 22, 34, 0.94) 100%);
+      border: 1.5px solid rgba(245, 184, 54, 0.55);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 225, 140, 0.2);
+    }
+    .vip-card.heyi {
+      background: linear-gradient(135deg, rgba(44, 14, 24, 0.94) 0%, rgba(20, 18, 32, 0.94) 100%);
+      border: 1.5px solid rgba(255, 86, 112, 0.55);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 175, 190, 0.2);
+    }
+    .vip-stage {
+      border-radius: 15px;
+      padding: 10px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+    .vip-card.cz .vip-stage {
+      background: radial-gradient(circle at 50% 42%, #fffdf4 0%, #fff2cc 100%);
+      border: 1px solid rgba(245, 184, 54, 0.5);
+    }
+    .vip-card.heyi .vip-stage {
+      background: radial-gradient(circle at 50% 42%, #fff9fa 0%, #ffe0e6 100%);
+      border: 1px solid rgba(255, 86, 112, 0.5);
+    }
+    .vip-stage img {
+      width: 148px;
+      height: 174px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 14px rgba(24, 20, 16, 0.16));
+    }
+    .vip-ribbon {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-top: 4px;
+    }
+    .vip-card.cz .vip-ribbon { background: #231c0a; color: #f6c445; }
+    .vip-card.heyi .vip-ribbon { background: #6f1224; color: #ffe4e8; }
+
+    .vip-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+    }
+    .vip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .vip-name {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .vip-name h3 { font-size: 22px; font-weight: 850; color: #ffffff; }
+    .vip-name span { font-size: 12px; font-weight: 650; color: var(--muted); }
+    .vip-hot {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+    .vip-card.cz .vip-hot { background: rgba(245, 184, 54, 0.22); color: #ffd76a; border: 1px solid rgba(245, 184, 54, 0.45); }
+    .vip-card.heyi .vip-hot { background: rgba(255, 86, 112, 0.22); color: #ff9ead; border: 1px solid rgba(255, 86, 112, 0.45); }
+
+    .vip-quote {
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+    .vip-card.cz .vip-quote {
+      background: #fffdf5;
+      color: #241d0c;
+      border: 2px solid #d9a216;
+    }
+    .vip-card.heyi .vip-quote {
+      background: #fff8f8;
+      color: #3b1119;
+      border: 2px solid #c8283e;
+    }
+
+    .pose-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .pose-mini {
+      background: rgba(255, 255, 255, 0.94);
+      border-radius: 10px;
+      padding: 5px 4px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .pose-mini img { width: 54px; height: 54px; object-fit: contain; }
+    .pose-mini span { font-size: 10.5px; font-weight: 750; color: #1c2434; }
+
+    .vip-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vip-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #dde6f7;
+    }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .roster-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .roster-avatar {
+      width: 78px;
+      height: 86px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e9f0fd 100%);
+      display: grid;
+      place-items: center;
+      padding: 4px;
+    }
+    .roster-avatar img { width: 68px; height: 76px; object-fit: contain; }
+    .roster-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .roster-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .roster-top b { font-size: 15px; font-weight: 800; color: #ffffff; }
+    .roster-top em {
+      font-style: normal;
+      font-size: 10px;
+      font-weight: 750;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(79, 142, 255, 0.2);
+      color: #a4c8ff;
+    }
+    .roster-info p { font-size: 11.5px; line-height: 1.42; color: var(--muted); }
+
+    /* 3. FEATURES BENTO GRID */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 13px;
+    }
+    .feat-card {
+      background: linear-gradient(180deg, rgba(19, 28, 49, 0.9) 0%, rgba(13, 19, 34, 0.92) 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+    .feat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .feat-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .feat-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: rgba(79, 142, 255, 0.22);
+      color: #9ec4ff;
+      border: 1px solid rgba(79, 142, 255, 0.42);
+      flex-shrink: 0;
+    }
+    .feat-title h4 { font-size: 15px; font-weight: 800; color: #ffffff; }
+    .feat-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #6ee7b7;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      white-space: nowrap;
+    }
+    .feat-pill.blue { background: rgba(79, 142, 255, 0.16); color: #9ec4ff; border-color: rgba(79, 142, 255, 0.35); }
+    .feat-pill.gold { background: rgba(245, 184, 54, 0.16); color: #ffd76a; border-color: rgba(245, 184, 54, 0.35); }
+
+    /* Mini Mockup Widgets inside Feature Cards */
+    .mockup-box {
+      border-radius: 13px;
+      background: #f5f8fe;
+      border: 1.5px solid #2b3f78;
+      padding: 9px 10px;
+      color: #1c2b48;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .mockup-split {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .mockup-mascot {
+      width: 72px;
+      height: 82px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .ca-mini-head { font-size: 10.5px; font-weight: 750; color: #4667a7; }
+    .ca-mini-sym { font-size: 13px; font-weight: 850; color: #162238; }
+    .ca-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 3px; }
+    .ca-mini-cell { background: #e9effc; border-radius: 6px; padding: 3px 6px; font-size: 10.5px; }
+    .ca-mini-cell span { display: block; font-size: 9px; color: #5b6d8f; }
+    .ca-mini-cell strong { font-size: 11px; color: #162238; }
+    .ca-mini-cell strong.up { color: #0f9b58; }
+    .ca-mini-btns { display: flex; gap: 4px; margin-top: 4px; }
+    .ca-btn { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #e2eafb; color: #274074; }
+    .ca-btn.pri { background: #2d55a6; color: #fff; }
+
+    .news-mini-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 750; color: #b91c1c; }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; }
+    .live-dot.green { background: #10b981; }
+    .news-mini-title { font-size: 11.5px; font-weight: 750; line-height: 1.38; color: #182338; }
+    .news-mini-ai { font-size: 10.5px; background: #e8f0fe; color: #274585; padding: 4px 7px; border-radius: 7px; line-height: 1.35; }
+    .news-mini-tags { display: flex; gap: 5px; }
+    .ntag { font-size: 9.5px; font-weight: 750; padding: 2px 6px; border-radius: 99px; background: #fee2e2; color: #b91c1c; }
+    .ntag.b { background: #e0ecff; color: #244890; }
+
+    .fin-stack { display: flex; flex-direction: column; gap: 6px; }
+    .fin-mini {
+      background: #ffffff;
+      border: 1px solid #d5e0f4;
+      border-radius: 9px;
+      padding: 6px 8px;
+    }
+    .fin-mini-h { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 750; color: #4667a7; margin-bottom: 3px; }
+    .fin-mini-r { display: flex; justify-content: space-between; font-size: 11px; line-height: 1.35; }
+    .fin-mini-r span { color: #566785; }
+    .fin-mini-r strong { font-weight: 800; color: #162238; }
+    .fin-mini-r strong.pos { color: #0f9b58; }
+
+    .alert-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 1px solid #d7e2f5;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+    .alert-row strong { color: #162238; }
+    .alert-up { color: #0f9b58; font-weight: 800; }
+    .alert-dn { color: #dc2626; font-weight: 800; }
+    .duo-thumbs { display: flex; gap: 4px; align-items: center; justify-content: center; flex-shrink: 0; }
+    .duo-thumbs img { width: 56px; height: 64px; object-fit: contain; }
+
+    .pop-mini {
+      background: #ffffff;
+      border: 1px solid #d7e2f5;
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pop-mini-top { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 750; }
+    .pop-mini-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .pop-pill { text-align: center; font-size: 10px; font-weight: 700; padding: 4px 2px; border-radius: 7px; background: #eef3fc; color: #243658; }
+    .pop-pill.dark { background: #1d2534; color: #fff; }
+    .pose-chips-mini { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pose-chips-mini span { font-size: 10px; font-weight: 650; padding: 2px 6px; border-radius: 6px; background: #e8effc; color: #29406b; }
+
+    .os-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .os-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .os-badge {
+      background: #ffffff;
+      border: 1px solid #d5e0f4;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+    }
+    .os-badge b { display: block; font-size: 11.5px; color: #162238; }
+    .os-badge span { color: #546685; font-size: 10px; }
+    .theme-dots {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 1px solid #d5e0f4;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .dots-wrap { display: flex; gap: 6px; }
+    .tdot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.12); }
+
+    .feat-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .feat-list li {
+      position: relative;
+      padding-left: 13px;
+      font-size: 12px;
+      line-height: 1.44;
+      color: #c3d0e8;
+    }
+    .feat-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #5b9bff;
+    }
+    .feat-list li strong { color: #ffffff; font-weight: 700; }
+
+    /* 4. FOOTER */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      border-radius: 16px;
+      background: rgba(16, 23, 40, 0.9);
+      border: 1px solid rgba(148, 178, 235, 0.18);
+    }
+    .foot-left { display: flex; align-items: center; gap: 12px; }
+    .foot-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: #ffffff;
+      padding: 2px;
+      object-fit: contain;
+    }
+    .foot-brand b { display: block; font-size: 15px; color: #ffffff; }
+    .foot-brand span { font-size: 12px; color: var(--muted); }
+    .foot-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .foot-pill {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      font-weight: 650;
+      color: #dce7fa;
+    }
+    .foot-pill.accent {
+      background: rgba(79, 142, 255, 0.2);
+      border-color: rgba(79, 142, 255, 0.45);
+      color: #b7d3ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="poster" id="poster">
+    <div class="content">
+      <!-- 1. HERO -->
+      <section class="hero">
+        <div class="hero-left">
+          <div class="eyebrow-row">
+            <span class="release-pill"><i class="release-dot"></i>v1.0.0 正式发布 · macOS &amp; Windows 双端原生 · 开源免费</span>
+          </div>
+          <div class="hero-title">
+            <h1>大肥鱼</h1>
+            <span>Dafeiyu Desktop</span>
+          </div>
+          <p class="hero-sub">专为<strong>币圈战壕冲狗 &amp; 二级交易者</strong>打造的 60 FPS 桌面陪伴桌宠——常驻桌面角落，看盘、查 CA、追快讯、防踏空，盈亏都有情绪回应。</p>
+          <div class="hero-chips">
+            <span class="hero-chip">透明置顶 · 不抢游戏/交易焦点</span>
+            <span class="hero-chip">跨多屏丝滑拖拽 · 位置记忆</span>
+            <span class="hero-chip">零私钥 · 系统钥匙串 / DPAPI 加密</span>
+            <span class="hero-chip">中英双语 + 5 套配色</span>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="trio-row">
+            <div class="trio-item">
+              <img src="assets/cz-idle.png" alt="CZ">
+            </div>
+            <div class="trio-item center">
+              <img src="assets/dafeiyu-profit.png" alt="大肥鱼">
+            </div>
+            <div class="trio-item">
+              <img src="assets/heyi-idle.png" alt="一姐">
+            </div>
+          </div>
+          <div class="trio-labels">
+            <div class="trio-lbl gold">CZ · 4! BUIDL</div>
+            <div class="trio-lbl blue">大肥鱼 · 60 FPS 骨骼</div>
+            <div class="trio-lbl rose">一姐 · 首席客服</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. SKINS (CZ & HEYI SPOTLIGHT + ALL 6 BUILTIN) -->
+      <section class="skins-wrap">
+        <div class="sec-head">
+          <div class="sec-title">
+            <span class="sec-badge">重点皮肤阵容</span>
+            <span>6 套高精内置皮肤 · 每套含 12 专属动作、语录与交互音效</span>
+          </div>
+          <span class="sec-note">+ 支持导入自定义 4×3 皮肤包</span>
+        </div>
+
+        <div class="vip-grid">
+          <!-- CZ VIP CARD -->
+          <article class="vip-card cz">
+            <div class="vip-stage">
+              <img src="assets/cz-idle.png" alt="CZ">
+              <span class="vip-ribbon">★ 币圈人气主推 · 4</span>
+            </div>
+            <div class="vip-body">
+              <div class="vip-head">
+                <div class="vip-name">
+                  <h3>CZ</h3>
+                  <span>黑白 Polo · 无框眼镜</span>
+                </div>
+                <span class="vip-hot">Build &amp; SAFU</span>
+              </div>
+              <div class="vip-quote">“4！少看噪音，专心 Build。SAFU 第一，时间站在建造者这边。”</div>
+              <div class="pose-strip">
+                <div class="pose-mini"><img src="assets/cz-profit.png" alt="落袋欢呼"><span>落袋欢呼</span></div>
+                <div class="pose-mini"><img src="assets/cz-alert.png" alt="送信急报"><span>送信急报</span></div>
+                <div class="pose-mini"><img src="assets/cz-news.png" alt="看报滤FUD"><span>看报滤 FUD</span></div>
+              </div>
+              <div class="vip-tags">
+                <span class="vip-tag">招牌 4 手势待机</span>
+                <span class="vip-tag">专属黑金气泡主题</span>
+                <span class="vip-tag">16 组 Build 语录</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- HEYI VIP CARD -->
+          <article class="vip-card heyi">
+            <div class="vip-stage">
+              <img src="assets/heyi-idle.png" alt="一姐">
+              <span class="vip-ribbon">★ 币圈人气主推 · 客服</span>
+            </div>
+            <div class="vip-body">
+              <div class="vip-head">
+                <div class="vip-name">
+                  <h3>一姐</h3>
+                  <span>红色礼服裙 · 金表长发</span>
+                </div>
+                <span class="vip-hot">首席客服在线</span>
+              </div>
+              <div class="vip-quote">“首席客服在线，用户第一！遇到回撤先拿纸巾，有事随时喊我～”</div>
+              <div class="pose-strip">
+                <div class="pose-mini"><img src="assets/heyi-profit.png" alt="开心欢呼"><span>开心欢呼</span></div>
+                <div class="pose-mini"><img src="assets/heyi-comfort.png" alt="递纸安慰"><span>递纸安慰</span></div>
+                <div class="pose-mini"><img src="assets/heyi-alert.png" alt="举卡急报"><span>举卡急报</span></div>
+              </div>
+              <div class="vip-tags">
+                <span class="vip-tag">标志红裙金表造型</span>
+                <span class="vip-tag">专属绯红气泡主题</span>
+                <span class="vip-tag">暖心/犀利客服语录</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="roster-grid">
+          <div class="roster-card">
+            <div class="roster-avatar"><img src="assets/dafeiyu-idle.png" alt="大肥鱼"></div>
+            <div class="roster-info">
+              <div class="roster-top"><b>大肥鱼</b><em>旗舰骨骼</em></div>
+              <p>蓝发鲸鱼女仆，原画分层 60 FPS 物理晃尾、眼神追随与经典“叽”音效。</p>
+            </div>
+          </div>
+          <div class="roster-card">
+            <div class="roster-avatar"><img src="assets/musk-buy.png" alt="老马"></div>
+            <div class="roster-info">
+              <div class="roster-top"><b>老马</b><em>To the Moon</em></div>
+              <p>黑 X 外套抱星舰火箭，玩梗第一性原理与火星起飞欢呼。</p>
+            </div>
+          </div>
+          <div class="roster-card">
+            <div class="roster-avatar"><img src="assets/jensen-buy.png" alt="皮衣黄"></div>
+            <div class="roster-info">
+              <div class="roster-top"><b>皮衣黄</b><em>算力拉满</em></div>
+              <p>经典黑皮衣配发光绿色芯片，买得越多省得越多，散热安慰。</p>
+            </div>
+          </div>
+          <div class="roster-card">
+            <div class="roster-avatar"><img src="assets/trump-pat.png" alt="懂王"></div>
+            <div class="roster-info">
+              <div class="roster-top"><b>懂王</b><em>Huge Win</em></div>
+              <p>金发红领带双竖大拇指，Fake News 读报与总统式胜利庆祝。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ALL CORE FEATURES (3x2 BENTO) -->
+      <section class="skins-wrap">
+        <div class="sec-head">
+          <div class="sec-title">
+            <span class="sec-badge blue">全核心功能一览</span>
+            <span>战壕冲狗 + 二级盯盘 + 桌面陪伴，一宠全部搞定</span>
+          </div>
+          <span class="sec-note">所有功能本地直连 · 绝不索要钱包私钥</span>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Feature 1: CA Lookup -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">1</span><h4>剪贴板 CA 自动 / 快捷速查</h4></div>
+              <span class="feat-pill">战壕高频</span>
+            </div>
+            <div class="mockup-box">
+              <div class="mockup-split">
+                <div style="flex:1">
+                  <div class="ca-mini-head">CA 速查 · Solana · orca</div>
+                  <div class="ca-mini-sym">SOL · Wrapped SOL</div>
+                  <div class="ca-mini-grid">
+                    <div class="ca-mini-cell"><span>当前价格</span><strong>$142.80</strong></div>
+                    <div class="ca-mini-cell"><span>24h 涨跌</span><strong class="up">+6.42%</strong></div>
+                  </div>
+                  <div class="ca-mini-btns">
+                    <span class="ca-btn pri">GMGN ↗</span>
+                    <span class="ca-btn">DexScreener ↗</span>
+                    <span class="ca-btn">复制 CA</span>
+                  </div>
+                </div>
+                <img class="mockup-mascot" src="assets/dafeiyu-news.png" alt="看报查CA">
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>复制 EVM (0x...) / Solana CA <strong>自动静默查池子</strong>并切看报动作弹窗</li>
+              <li>严格过滤聊天文字与 Tx 哈希防误触，支持快捷键 <strong>Cmd/Ctrl+Shift+X</strong></li>
+            </ul>
+          </div>
+
+          <!-- Feature 2: Equation News -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">2</span><h4>方程式新闻实时快讯</h4></div>
+              <span class="feat-pill blue">免 Key 直连</span>
+            </div>
+            <div class="mockup-box">
+              <div class="news-mini-head"><i class="live-dot"></i>方程式新闻 · WS 实时</div>
+              <div class="news-mini-title">某头部交易所宣布上线新现货交易对，相关代币短时放量拉升</div>
+              <div class="news-mini-ai">AI 要点：命中关注关键词，点击气泡直达一手原文</div>
+              <div class="news-mini-tags">
+                <span class="ntag">命中 上币</span>
+                <span class="ntag b">BTC</span>
+                <span class="ntag b">SOL</span>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>直连 <strong>wss://api.eqn.news</strong> + 多频道 REST 补漏，突发消息毫秒抵达</li>
+              <li>支持频道订阅、<strong>关键词高亮强提醒</strong>、屏蔽词降噪与收件箱重播</li>
+            </ul>
+          </div>
+
+          <!-- Feature 3: Frontmost Context + GMGN/Binance -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">3</span><h4>前台感知 · GMGN &amp; 币安小账本</h4></div>
+              <span class="feat-pill gold">智能分流</span>
+            </div>
+            <div class="mockup-box">
+              <div class="fin-stack">
+                <div class="fin-mini">
+                  <div class="fin-mini-h"><i class="live-dot green"></i>GMGN · Solana · 12:34:56</div>
+                  <div class="fin-mini-r"><span>SOL 余额</span><strong>18.4500 SOL</strong></div>
+                  <div class="fin-mini-r"><span>1日已实现</span><strong class="pos">+$3.12</strong></div>
+                </div>
+                <div class="fin-mini">
+                  <div class="fin-mini-h"><i class="live-dot green"></i>币安 · 网页 / 客户端</div>
+                  <div class="fin-mini-r"><span>总资产 / 今日盈亏</span><strong class="pos">+642.80 USDT</strong></div>
+                </div>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>单击桌宠自动识别当前浏览器标签与<strong>币安客户端</strong>，GMGN 自动辨链</li>
+              <li>多链地址汇总与币安 UTC 今日盈亏只读查询，带冷却防限频缓存</li>
+            </ul>
+          </div>
+
+          <!-- Feature 4: Price Sentinel -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">4</span><h4>行情异动哨兵 · 情绪联动</h4></div>
+              <span class="feat-pill">实时盯盘</span>
+            </div>
+            <div class="mockup-box">
+              <div class="mockup-split">
+                <div style="flex:1; display:flex; flex-direction:column; gap:5px;">
+                  <div class="alert-row"><strong>BTCUSDT</strong><span class="alert-up">突破 $98,000 ▲</span></div>
+                  <div class="alert-row"><strong>SOLUSDT</strong><span class="alert-dn">5 分钟急跌 -4.2% ▼</span></div>
+                  <div style="font-size:10px; color:#526484; font-weight:650;">直连币安行情 WS · 涨欢呼 / 跌递纸</div>
+                </div>
+                <div class="duo-thumbs">
+                  <img src="assets/dafeiyu-profit.png" alt="落袋欢呼">
+                  <img src="assets/dafeiyu-comfort.png" alt="递纸安慰">
+                </div>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>免 Key 直连币安行情流监控自选币对，支持<strong>目标价突破 &amp; 短时急涨急跌</strong></li>
+              <li>触发拉升大肥鱼跳跃撒彩带欢呼，大幅回调主动递纸巾温和安慰</li>
+            </ul>
+          </div>
+
+          <!-- Feature 5: 12 Actions + Tray Popover -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">5</span><h4>12 互动动作 + 托盘快捷面板</h4></div>
+              <span class="feat-pill blue">丝滑交互</span>
+            </div>
+            <div class="mockup-box">
+              <div class="pop-mini">
+                <div class="pop-mini-top"><span>大肥鱼状态栏面板</span><span style="color:#4667a7">180 px</span></div>
+                <div class="pop-mini-btns">
+                  <span class="pop-pill dark">收进口袋</span>
+                  <span class="pop-pill">查币安</span>
+                  <span class="pop-pill">速查 CA</span>
+                </div>
+                <div class="pose-chips-mini">
+                  <span>摸头害羞</span><span>连点气鼓鼓</span><span>拎起摆腿</span><span>角落探头</span><span>打盹 ZZZ</span>
+                </div>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>鼠标悬停才响应、其余区域完全穿透；拖到屏幕任意角落自动跨屏记忆</li>
+              <li>状态栏一键<strong>收进口袋休息</strong>、切换皮肤、开启新闻勿扰与调大小</li>
+            </ul>
+          </div>
+
+          <!-- Feature 6: Dual OS & Security -->
+          <div class="feat-card">
+            <div class="feat-head">
+              <div class="feat-title"><span class="feat-num">6</span><h4>Win / Mac 双端原生 + 安全架构</h4></div>
+              <span class="feat-pill gold">双端一致</span>
+            </div>
+            <div class="mockup-box">
+              <div class="os-box">
+                <div class="os-row">
+                  <div class="os-badge"><b>macOS 原生</b><span>M / Intel · 钥匙串加密</span></div>
+                  <div class="os-badge"><b>Windows 10/11</b><span>融合标题栏 · DPAPI 加密</span></div>
+                </div>
+                <div class="theme-dots">
+                  <span>5 套工作台主题配色</span>
+                  <div class="dots-wrap">
+                    <i class="tdot" style="background:#1f2530"></i>
+                    <i class="tdot" style="background:#3b6fd8"></i>
+                    <i class="tdot" style="background:#0f8a5f"></i>
+                    <i class="tdot" style="background:#c47e0a"></i>
+                    <i class="tdot" style="background:#c42848"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li>Windows 支持 <strong>NSIS 安装包 + 绿色便携版</strong>、高 DPI 防漂移与静默自启</li>
+              <li>API Key 经 <strong>macOS 钥匙串 / Win DPAPI</strong> 本地加密保存，只读无交易权限</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. FOOTER -->
+      <footer class="footer">
+        <div class="foot-left">
+          <img class="foot-icon" src="../assets/icons/whale-crisp-256.png" alt="大肥鱼">
+          <div class="foot-brand">
+            <b>大肥鱼桌面版 v1.0.0 · 现已开放下载体验</b>
+            <span>开源透明 · 本地运行 · 只读行情与账户查询 · 绝不索要任何钱包私钥</span>
+          </div>
+        </div>
+        <div class="foot-right">
+          <span class="foot-pill">作者：恶霸 (@shangshuss)</span>
+          <span class="foot-pill accent">github.com/fh199601-oss/dafeiyu-desktop</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

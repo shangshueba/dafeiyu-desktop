@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "trump",
+  "name": "懂王",
+  "author": "大肥鱼官方",
+  "description": "标志性金色大背头、深蓝西装与红色长领带，Make Desktop Great Again 总统桌宠。",
+  "renderer": "standard-atlas",
+  "atlas": "atlas.png",
+  "clickSound": "click.wav",
+  "grid": {
+    "cols": 4,
+    "rows": 3
+  },
+  "bubbleTheme": {
+    "stroke": "#1f2e57",
+    "fill": "#fffaf7",
+    "text": "#18213d",
+    "accent": "#c82333"
+  },
+  "phrases": {
+    "idle": [
+      "Make Your Desktop Great Again! 无人能比！",
+      "Nobody knows desktop pets better than me.",
+      "这是我见过最棒的屏幕角落，Tremendous!",
+      "红领带打得笔直，随时准备处理重大行情。"
+    ],
+    "sleep": [
+      "即便是我，也需要非常优质的午休……Zzz",
+      "Sleepy 一下，醒来市场一定会 Huge!",
+      "先眯五分钟，别叫醒总统先生。"
+    ],
+    "pat": [
+      "Hey! 小心我非常完美的金色头发！不过感觉不错。",
+      "Great pat! 大家都说我的造型是 10/10！",
+      "谢谢支持，今天的支持率又暴涨了！"
+    ],
+    "buy": [
+      "We're gonna win so much! 这笔机会太 Huge 了！",
+      "竖起大拇指！Believe me，看准了就要果断！",
+      "Tremendous setup! 史上最稳建仓姿势！"
+    ],
+    "profit": [
+      "HUGE WIN!! 赢麻了！所有人都会为我们鼓掌！",
+      "Fantastic profit! 这波彩带雨配得上今天的胜利！",
+      "Too much winning! 收好战果，真是绝佳一笔！"
+    ],
+    "close": [
+      "The Art of the Deal! 漂亮签字成交收工！",
+      "优雅退场，这一单谈判非常成功。",
+      "休息一下，下一份协议会更棒。"
+    ],
+    "comfort": [
+      "Fake charts! 别被短期波动吓到，先用纸巾擦擦。",
+      "就算现在有点震荡，很快就会反弹得无比 Huge！",
+      "放轻松，我经历过比这更大的风浪，陪你顶住。"
+    ],
+    "pout": [
+      "Excuse me? 你这是 Fake news 式的连环戳击！",
+      "Stop! 再戳红领带我就要发表特别声明了，哼！",
+      "Not fair! 给我一秒钟整理我骄傲的金发。"
+    ],
+    "alert": [
+      "HUGE BREAKING NEWS! 所有人都得停下来看看这条！",
+      "全速冲过来了！刚收到一条非常惊人的重磅新闻！",
+      "警报拉响，这条动态比大选夜还刺激！"
+    ],
+    "news": [
+      "让我们看看今天到底是不是 Fake News……哦，这条不错！",
+      "总统简报送达，字字都是关键核心。",
+      "慢慢读这份金融小报，我帮你圈好了重点。"
+    ],
+    "drag": [
+      "Whoa!! 谁敢把我从桌面上拎起来？！",
+      "我的金色背头被风吹乱了！请放到主位去！",
+      "Unbelievable! 把总统先生安稳放下！"
+    ],
+    "peek": [
+      "悄悄看看，谁在那里偷偷盯盘？",
+      "Nobody peeks better than me. 就在边上看着你。",
+      "有大动作记得告诉我，我一直都在。"
+    ],
+    "newsUrgent": [
+      "TREMENDOUS BREAKING NEWS!! 刚刚命中你关注的重大关键词！",
+      "全网最重磅的突发快讯送到，Believe me，快点开看！"
+    ],
+    "priceUp": [
+      "TO THE SKY!! 涨得真是 Huge，无人能挡的目标达成！",
+      "We're winning! 自选币种拉升提示，看看你的收益！"
+    ],
+    "priceDown": [
+      "Terrible dip, 别慌张！拿好纸巾，控好仓位才是赢家。",
+      "行情大幅回落提醒！稳住心态别跟风恐慌！"
+    ],
+    "caReady": [
+      "史上最快 CA 合约报告已出炉，点击上方卡片直接查看！",
+      "这个合约数据非常全面，先仔细看安全指标再决定。"
+    ]
+  }
+}
