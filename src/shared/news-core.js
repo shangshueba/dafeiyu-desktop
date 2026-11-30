@@ -15,6 +15,20 @@
 
   const CHANNEL_IDS = new Set(AVAILABLE_CHANNELS.map(c => c.id));
 
+  const TREE_HANDLE_CHANNELS = Object.freeze({
+    cz_binance: { channel: 'cz', source: 'CZ_Binance' },
+    heyibinance: { channel: 'cz', source: 'Heyibinance' },
+    elonmusk: { channel: 'elon', source: 'ElonMusk' },
+    binance: { channel: 'binance', source: 'Binance' },
+    binancewallet: { channel: 'binance', source: 'BinanceWallet' },
+    binancechinese: { channel: 'binance', source: 'BinanceChinese' }
+  });
+
+  function extractTweetId(url) {
+    const match = String(url || '').match(/https?:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/(\d{10,25})(?:[/?#].*)?$/i);
+    return match ? match[1] : '';
+  }
+
   function safeHttpsUrl(value) {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
@@ -58,6 +72,9 @@
   }
 
   function parseTimestampMs(raw) {
+    if (typeof raw?.timestampMs === 'number' && Number.isFinite(raw.timestampMs)) {
+      return Math.round(raw.timestampMs);
+    }
     if (typeof raw?.timestamp === 'number' && Number.isFinite(raw.timestamp)) {
       return raw.timestamp > 1e12 ? Math.round(raw.timestamp) : Math.round(raw.timestamp * 1000);
     }
@@ -69,7 +86,9 @@
   }
 
   function extractNoFromUrl(url) {
-    const match = String(url || '').match(/\/(\d{2,12})(?:[?#].*)?$/);
+    const s = String(url || '');
+    if (/\/status\/\d+/.test(s)) return null;
+    const match = s.match(/\/(\d{2,12})(?:[?#].*)?$/);
     return match ? Number(match[1]) : null;
   }
 
@@ -85,10 +104,10 @@
       : extractNoFromUrl(raw.url);
 
     const source = String(raw.source || raw.source_name || '方程式新闻').trim().slice(0, 80);
-    const titleZh = String(raw.zh || '').trim();
-    const titleEn = String(raw.en || '').trim();
+    const titleZh = String(raw.zh || raw.titleZh || '').trim();
+    const titleEn = String(raw.en || raw.titleEn || '').trim();
     const legacyTitle = String(raw.news_title || '').trim();
-    const displayTitle = titleZh || legacyTitle || titleEn;
+    const displayTitle = titleZh || legacyTitle || titleEn || String(raw.displayTitle || '').trim();
     if (!displayTitle) return null;
 
     const coins = [...new Set(
@@ -100,17 +119,23 @@
     const timestampMs = parseTimestampMs(raw);
     const url = normalizeEqnUrl(raw.url, channels, no);
     const sourceUrl = safeHttpsUrl(raw.source_url || raw.sourceUrl || '');
+    const tweetId = String(raw.tweetId || extractTweetId(sourceUrl) || extractTweetId(url) || '').trim();
     const aiSummary = typeof raw.aiSummary === 'string' && raw.aiSummary.trim()
       ? raw.aiSummary.trim()
       : extractAiSummary(raw.ai);
 
     const id = no
       ? `eqn:${no}`
-      : `eqn:ws:${timestampMs}:${source.toLowerCase()}:${displayTitle.slice(0, 48)}`;
+      : typeof raw.id === 'string' && raw.id.startsWith('tweet:')
+        ? raw.id
+        : tweetId
+          ? `tweet:${tweetId}`
+          : `eqn:ws:${timestampMs}:${source.toLowerCase()}:${displayTitle.slice(0, 48)}`;
 
     return {
       id,
       no: no || null,
+      tweetId,
       timestampMs,
       channels,
       source,
@@ -125,6 +150,49 @@
     };
   }
 
+  function normalizeTreeNewsItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (String(raw.source || '').trim().toLowerCase() !== 'twitter') return null;
+    const rawUrl = String(raw.url || raw.link || '').trim();
+    const match = rawUrl.match(/^https?:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]+)\/status\/(\d{10,25})(?:[/?#].*)?$/i);
+    if (!match) return null;
+    const handle = match[1];
+    const tweetId = match[2];
+    const mapped = TREE_HANDLE_CHANNELS[handle.toLowerCase()];
+    if (!mapped) return null;
+
+    const canonicalUrl = `https://x.com/${handle}/status/${tweetId}`;
+    const rawTitle = String(raw.title || '').trim();
+    const stripped = rawTitle.replace(/^[^:\n]{1,80}\(@[A-Za-z0-9_]+\):\s*/, '').trim();
+    const body = stripped || rawTitle;
+    if (!body) return null;
+
+    let suffix = '';
+    if (raw.info?.isReply) suffix = ' [reply]';
+    else if (raw.info?.isQuote) suffix = ' [quote]';
+    else if (raw.info?.isRetweet) suffix = ' [retweet]';
+    const source = `${mapped.source}${suffix}`;
+
+    const coins = Array.isArray(raw.suggestions)
+      ? raw.suggestions.map(s => s?.coin).filter(Boolean)
+      : [];
+    const timestampMs = typeof raw.time === 'number' && Number.isFinite(raw.time)
+      ? Math.round(raw.time)
+      : parseTimestampMs(raw);
+
+    return normalizeNewsItem({
+      id: `tweet:${tweetId}`,
+      tweetId,
+      timestamp: timestampMs,
+      channels: [mapped.channel],
+      source,
+      en: body,
+      coins,
+      url: canonicalUrl,
+      source_url: canonicalUrl
+    }, { defaultChannel: mapped.channel });
+  }
+
   function mergeNewsItem(existing, incoming) {
     if (!existing) return incoming;
     if (!incoming) return existing;
@@ -132,17 +200,27 @@
     const coins = [...new Set([...(existing.coins || []), ...(incoming.coins || [])])].slice(0, 12);
     const titleZh = incoming.titleZh || existing.titleZh;
     const titleEn = incoming.titleEn || existing.titleEn;
+    const isEqnPermalink = u => typeof u === 'string' && u.startsWith('https://eqn.news/') && u !== 'https://eqn.news/';
+    const url = isEqnPermalink(incoming.url)
+      ? incoming.url
+      : isEqnPermalink(existing.url)
+        ? existing.url
+        : (incoming.url && incoming.url !== 'https://eqn.news/' ? incoming.url : existing.url);
+    const timestampMs = existing.timestampMs > 0 && incoming.timestampMs > 0
+      ? Math.min(existing.timestampMs, incoming.timestampMs)
+      : (existing.timestampMs || incoming.timestampMs);
     return {
       ...existing,
       no: existing.no || incoming.no,
-      timestampMs: existing.timestampMs || incoming.timestampMs,
+      tweetId: existing.tweetId || incoming.tweetId || '',
+      timestampMs,
       channels,
       source: incoming.source || existing.source,
       titleZh,
       titleEn,
       displayTitle: titleZh || incoming.displayTitle || existing.displayTitle || titleEn,
       coins,
-      url: incoming.url && incoming.url !== 'https://eqn.news/' ? incoming.url : existing.url,
+      url,
       sourceUrl: incoming.sourceUrl || existing.sourceUrl,
       aiSummary: incoming.aiSummary || existing.aiSummary,
       read: Boolean(existing.read || incoming.read)
@@ -151,6 +229,10 @@
 
   function findSameItemIndex(items, candidate) {
     if (!candidate) return -1;
+    if (candidate.tweetId) {
+      const byTweet = items.findIndex(item => item.tweetId && item.tweetId === candidate.tweetId);
+      if (byTweet !== -1) return byTweet;
+    }
     if (candidate.no) {
       const byNo = items.findIndex(item => item.no === candidate.no || item.id === candidate.id);
       if (byNo !== -1) return byNo;
@@ -223,8 +305,11 @@
   const api = {
     AVAILABLE_CHANNELS,
     CHANNEL_IDS,
+    TREE_HANDLE_CHANNELS,
+    extractTweetId,
     safeHttpsUrl,
     normalizeNewsItem,
+    normalizeTreeNewsItem,
     mergeNewsItem,
     findSameItemIndex,
     evaluateNewsItem,

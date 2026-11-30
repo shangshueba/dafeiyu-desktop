@@ -8,6 +8,7 @@
   const F = window.TrenchFinance;
   const NewsCore = window.DafeiyuNews;
   const MotionUI = window.DafeiyuMotionUI;
+  const Sound = window.DafeiyuSound;
 
   const RESULT_VISIBLE_MS = 5000;
   const WIN_W = 440;
@@ -752,27 +753,11 @@
     clickSource = source;
   }
 
-  function playChime() {
-    if (!settings.sound) return;
-    try {
-      audioCtx ||= new AudioContext();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      if (audioCtx.state !== 'running') return;
-      const now = audioCtx.currentTime;
-      for (let i = 0; i < 2; i++) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = i ? 880 : 660;
-        gain.gain.setValueAtTime(0, now + i * 0.12);
-        gain.gain.linearRampToValueAtTime(0.04, now + i * 0.12 + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.18);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + i * 0.12);
-        osc.stop(now + i * 0.12 + 0.2);
-      }
-    } catch {}
+  function playNotificationSound(presetId) {
+    if (!settings.sound || !Sound) return;
+    const id = presetId || settings.newsSound || 'chime';
+    if (id === 'none') return;
+    Sound.play(id, settings.notificationVolume).catch(() => {});
   }
 
   function scheduleIdle() {
@@ -793,7 +778,7 @@
     rig.setPaused(false);
   }
 
-  function play(next, { demo = false, silent = false, temporary = false, chain = '', phraseKey = '' } = {}) {
+  function play(next, { demo = false, silent = false, temporary = false, chain = '', phraseKey = '', skipSound = false } = {}) {
     if (!C.ACTIONS[next]) return false;
     wakeFromPowerPause();
     clearTimeout(actionTimer);
@@ -805,7 +790,7 @@
     petBox.dataset.action = next;
     render();
     if (!silent) say(speaker(phraseKey || next), demo, RESULT_VISIBLE_MS, chain);
-    if (next === 'alert' || next === 'profit') playChime();
+    if (!skipSound && (next === 'alert' || next === 'profit')) playNotificationSound(settings.alertSound);
     if (next === 'pat' && !silent) playClickSound();
     const duration = temporary ? 6500 : C.ACTIONS[next].duration;
     if (duration) actionTimer = setTimeout(() => play('idle', { silent: true }), duration);
@@ -1132,8 +1117,9 @@
       if (newsQueue.length > 15) newsQueue.length = 15;
     }
     const isUrgent = entry.priority === 'urgent';
-    play('news', { silent: true });
-    if (isUrgent) playChime();
+    const isTweet = (entry.item.channels || []).some(ch => ch === 'cz' || ch === 'elon');
+    play('news', { silent: true, skipSound: true });
+    playNotificationSound(isTweet ? settings.tweetSound : settings.newsSound);
     if (entry.forceReplay || isUrgent || activeBubbleMode !== 'finance') {
       if (bubble.hidden || activeBubbleMode !== 'news' || newsQueue[0]?.item?.id !== prevFrontId || entry.forceReplay) {
         showCurrentNewsBubble();
@@ -1168,14 +1154,17 @@
 
   API.onPriceAlert(alert => {
     if (!alert || !settings.enabled || settings.collapsed) return;
-    play(alert.petAction || 'alert', { silent: true });
-    playChime();
+    play(alert.petAction || 'alert', { silent: true, skipSound: true });
+    playNotificationSound(settings.alertSound);
     showPriceAlertBubble(alert);
   });
 
   API.onCaResult(payload => {
     if (!settings.enabled || settings.collapsed) return;
-    if (!payload?.error) play('news', { silent: true });
+    if (!payload?.error) {
+      play('news', { silent: true, skipSound: true });
+      playNotificationSound(settings.alertSound);
+    }
     showCaBubble(payload);
   });
 

@@ -4,11 +4,14 @@ const WebSocket = require('ws');
 const newsCore = require('../shared/news-core');
 
 const WS_URL = 'wss://api.eqn.news/public/ws';
+const TREE_WS_URL = 'wss://news.treeofalpha.com/ws';
 const REST_BASE = 'https://api.eqn.news/public/v1/news';
 const FAST_FEED_URL = `${REST_BASE}?limit=25`;
-const FAST_POLL_MS = 2000;
+const VIP_CHANNELS = Object.freeze(['cz', 'elon']);
+const FAST_POLL_MS = 1000;
+const VIP_POLL_MS = 1500;
 const FALLBACK_POLL_MS = 20000;
-const FULL_RECONCILE_MS = 60000;
+const FULL_RECONCILE_MS = 30000;
 const PERSIST_DEBOUNCE_MS = 1500;
 const MAX_HISTORY = 200;
 const MAX_SEEN_IDS = 3000;
@@ -22,10 +25,12 @@ function createNewsService({
   now = Date.now,
   offlineMode = false,
   fastPollMs = FAST_POLL_MS,
+  vipPollMs = VIP_POLL_MS,
   fallbackPollMs = FALLBACK_POLL_MS,
   reconcileMs = FULL_RECONCILE_MS,
   persistDebounceMs = PERSIST_DEBOUNCE_MS,
-  maxPopupAgeMs = MAX_POPUP_AGE_MS
+  maxPopupAgeMs = MAX_POPUP_AGE_MS,
+  enableTreeWs = true
 } = {}) {
   const emitter = new EventEmitter();
   const saved = historyStore?.read?.() || { items: [] };
@@ -47,6 +52,7 @@ function createNewsService({
     const keys = [];
     if (item?.id) keys.push(String(item.id));
     if (item?.no) keys.push(`eqn:${item.no}`);
+    if (item?.tweetId) keys.push(`tweet:${item.tweetId}`);
     return keys;
   }
 
@@ -92,6 +98,7 @@ function createNewsService({
   let pingTimer = null;
   let reconnectTimer = null;
   let fastPollTimer = null;
+  let vipPollTimer = null;
   let reconcileTimer = null;
   let persistTimer = null;
   let persistDirty = false;
@@ -101,7 +108,11 @@ function createNewsService({
   let reconnectAttempt = 0;
   let syncInFlight = null;
   let fastPollInFlight = null;
+  let vipPollInFlight = null;
   let backoffUntil = 0;
+  let treeWs = null;
+  let treeReconnectTimer = null;
+  let treeReconnectAttempt = 0;
   const etagCache = new Map();
 
   function flushPersist() {
@@ -323,6 +334,50 @@ function createNewsService({
     return fastPollInFlight;
   }
 
+  async function pollVipChannels({ silent = false } = {}) {
+    if (offlineMode) return { synced: false, offline: true };
+    if (now() < backoffUntil) return { synced: false, rateLimited: true };
+    if (vipPollInFlight) return vipPollInFlight;
+    const vipList = getSubscribedChannels().filter(ch => VIP_CHANNELS.includes(ch));
+    if (!vipList.length) return { synced: true, added: 0, updated: 0 };
+
+    vipPollInFlight = (async () => {
+      try {
+        const results = await Promise.allSettled(
+          vipList.map(async ch => {
+            const url = `${REST_BASE}?channel=${encodeURIComponent(ch)}&limit=5`;
+            const res = await fetchFeed(url, { timeoutMs: 4500 });
+            return { ch, res };
+          })
+        );
+        let added = 0;
+        let updated = 0;
+        let rateLimited = false;
+        for (const r of results) {
+          if (r.status !== 'fulfilled') continue;
+          const { ch, res } = r.value;
+          if (res.rateLimited) {
+            rateLimited = true;
+            continue;
+          }
+          if (!res.notModified && !res.skipped && res.items.length) {
+            const ingested = ingestItems(res.items, { defaultChannel: ch, silent });
+            added += ingested.added;
+            updated += ingested.updated;
+          }
+        }
+        lastSyncAt = now();
+        if (added || updated) emitStatusIfChanged();
+        return { synced: !rateLimited, rateLimited, added, updated };
+      } catch (error) {
+        return { synced: false, error: error.message };
+      } finally {
+        vipPollInFlight = null;
+      }
+    })();
+    return vipPollInFlight;
+  }
+
   async function syncNow({ silent = false } = {}) {
     if (offlineMode) return { synced: false, offline: true };
     if (now() < backoffUntil) return { synced: false, rateLimited: true };
@@ -368,13 +423,88 @@ function createNewsService({
     clearInterval(fastPollTimer);
     fastPollTimer = null;
     fastPollIntervalActive = 0;
+    clearInterval(vipPollTimer);
+    vipPollTimer = null;
     clearInterval(reconcileTimer);
     reconcileTimer = null;
+  }
+
+  function needsTreeWs() {
+    const settings = getSettings();
+    if (!enableTreeWs || !running || offlineMode || !settings.newsEnabled) return false;
+    return getSubscribedChannels(settings).some(ch => ch === 'cz' || ch === 'elon' || ch === 'binance');
+  }
+
+  function stopTreeWs() {
+    clearTimeout(treeReconnectTimer);
+    treeReconnectTimer = null;
+    treeReconnectAttempt = 0;
+    if (treeWs) {
+      const target = treeWs;
+      treeWs = null;
+      try { target.terminate(); } catch {}
+    }
+  }
+
+  function scheduleTreeReconnect() {
+    if (!needsTreeWs()) return;
+    clearTimeout(treeReconnectTimer);
+    const base = Math.min(60000, 2000 * Math.pow(2, treeReconnectAttempt));
+    const jitter = Math.round(Math.random() * 600);
+    treeReconnectAttempt = Math.min(treeReconnectAttempt + 1, 5);
+    treeReconnectTimer = setTimeout(() => {
+      connectTreeWs();
+    }, base + jitter);
+  }
+
+  function connectTreeWs() {
+    if (!needsTreeWs()) return;
+    if (treeWs && (treeWs.readyState === WebSocketClass.OPEN || treeWs.readyState === WebSocketClass.CONNECTING)) return;
+    clearTimeout(treeReconnectTimer);
+    treeReconnectTimer = null;
+
+    let socket;
+    try {
+      socket = new WebSocketClass(TREE_WS_URL, { handshakeTimeout: 10000 });
+    } catch {
+      scheduleTreeReconnect();
+      return;
+    }
+    treeWs = socket;
+
+    socket.on('open', () => {
+      if (treeWs !== socket || !needsTreeWs()) return;
+      treeReconnectAttempt = 0;
+    });
+
+    socket.on('message', rawData => {
+      if (treeWs !== socket || !running) return;
+      const text = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { return; }
+      const normalized = newsCore.normalizeTreeNewsItem(parsed);
+      if (normalized) {
+        ingestItems([normalized], { defaultChannel: normalized.channels[0] || 'cz', silent: false });
+      }
+    });
+
+    socket.on('error', () => {
+      // Secondary tweet acceleration stream; primary eqn.news status remains unchanged.
+    });
+
+    socket.on('close', () => {
+      if (treeWs !== socket) return;
+      treeWs = null;
+      if (needsTreeWs()) {
+        scheduleTreeReconnect();
+      }
+    });
   }
 
   function scheduleTimers() {
     if (!running || offlineMode || !getSettings().newsEnabled) {
       clearPollTimers();
+      stopTreeWs();
       return;
     }
     const desiredFastMs = needsFastPoll() ? fastPollMs : fallbackPollMs;
@@ -387,12 +517,28 @@ function createNewsService({
         }
       }, desiredFastMs);
     }
+    const hasVip = getSubscribedChannels().some(ch => VIP_CHANNELS.includes(ch));
+    if (hasVip && !vipPollTimer) {
+      vipPollTimer = setInterval(() => {
+        if (running && getSettings().newsEnabled) {
+          pollVipChannels({ silent: false }).catch(() => {});
+        }
+      }, vipPollMs);
+    } else if (!hasVip && vipPollTimer) {
+      clearInterval(vipPollTimer);
+      vipPollTimer = null;
+    }
     if (!reconcileTimer) {
       reconcileTimer = setInterval(() => {
         if (running && getSettings().newsEnabled) {
           syncNow({ silent: false }).catch(() => {});
         }
       }, reconcileMs);
+    }
+    if (needsTreeWs()) {
+      connectTreeWs();
+    } else {
+      stopTreeWs();
     }
   }
 
@@ -483,6 +629,7 @@ function createNewsService({
     running = false;
     clearWsTimers();
     clearPollTimers();
+    stopTreeWs();
     flushPersist();
     if (ws) {
       const target = ws;
@@ -520,6 +667,8 @@ function createNewsService({
     }
     reconnectAttempt = 0;
     connectWs();
+    stopTreeWs();
+    if (needsTreeWs()) connectTreeWs();
     syncNow({ silent: true }).catch(() => {});
   }
 
@@ -608,6 +757,7 @@ function createNewsService({
     reconnect,
     refreshConfig,
     pollFast,
+    pollVipChannels,
     syncNow,
     flushPersist,
     ingestItems,
@@ -622,9 +772,12 @@ function createNewsService({
 
 module.exports = {
   WS_URL,
+  TREE_WS_URL,
   REST_BASE,
   FAST_FEED_URL,
+  VIP_CHANNELS,
   FAST_POLL_MS,
+  VIP_POLL_MS,
   FALLBACK_POLL_MS,
   FULL_RECONCILE_MS,
   MAX_SEEN_IDS,

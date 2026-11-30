@@ -9,6 +9,7 @@
   const NewsCore = window.DafeiyuNews;
   const AlertsCore = window.DafeiyuAlerts;
   const MotionUI = window.DafeiyuMotionUI;
+  const Sound = window.DafeiyuSound;
 
   const $ = id => document.getElementById(id);
 
@@ -344,6 +345,10 @@
 
     $('size-value').textContent = `${settings.size} px`;
     $('news-seconds-val').textContent = tr('news.secondsVal', { n: settings.newsBubbleSeconds });
+    if ($('notification-volume-val')) {
+      $('notification-volume-val').textContent = `${settings.notificationVolume}%`;
+    }
+    $('sound-settings-panel')?.classList.toggle('is-muted', !settings.sound);
     $('site-click-rules').hidden = settings.clickMode !== 'auto';
 
     $('sidebar-pet-dot').classList.toggle('off', !settings.enabled);
@@ -1307,6 +1312,16 @@
       else val = el.value;
       try {
         await patch({ [key]: val });
+        if (['tweetSound', 'newsSound', 'alertSound'].includes(key) && val !== 'none') {
+          Sound?.play(val, settings.notificationVolume).catch(() => {});
+        } else if (key === 'notificationVolume' && val > 0) {
+          const sample = settings.tweetSound !== 'none'
+            ? settings.tweetSound
+            : settings.newsSound !== 'none'
+              ? settings.newsSound
+              : 'chime';
+          Sound?.play(sample, val).catch(() => {});
+        }
         toast(tr('settings.savedToast'));
       } catch (err) {
         renderSettings();
@@ -1317,8 +1332,23 @@
       el.addEventListener('input', () => {
         if (el.dataset.setting === 'size') $('size-value').textContent = `${el.value} px`;
         if (el.dataset.setting === 'newsBubbleSeconds') $('news-seconds-val').textContent = tr('news.secondsVal', { n: el.value });
+        if (el.dataset.setting === 'notificationVolume' && $('notification-volume-val')) {
+          $('notification-volume-val').textContent = `${el.value}%`;
+        }
       });
     }
+  });
+
+  document.querySelectorAll('[data-sound-preview]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.soundPreview;
+      const preset = settings[key];
+      if (!preset || preset === 'none') {
+        toast(tr('sound.none'));
+        return;
+      }
+      Sound?.play(preset, settings.notificationVolume).catch(() => {});
+    });
   });
 
   $('theme-picker')?.querySelectorAll('[data-theme-id]').forEach(btn => {

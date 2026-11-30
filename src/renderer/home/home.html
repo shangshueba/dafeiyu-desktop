@@ -209,7 +209,10 @@
 
       <div class="two-col-grid">
         <div class="card">
-          <h3 data-i18n="news.channelsTitle">订阅频道与过滤</h3>
+          <div class="section-head-inline">
+            <h3 data-i18n="news.channelsTitle">订阅频道与过滤</h3>
+            <button type="button" class="ghost-btn" data-goto="settings" data-i18n="news.soundShortcut">提示音与音量设置 →</button>
+          </div>
           <div class="channel-grid" id="news-channels-grid"></div>
           <div class="setting-block">
             <div class="label-with-tip">
@@ -669,10 +672,67 @@
           </div>
           <div class="switch-row">
             <div class="switch-label-group">
-              <label for="opt-alert-sound" data-i18n="settings.alertSound">重要提醒提示音</label>
+              <label for="opt-alert-sound" data-i18n="settings.alertSound">消息推送提示音</label>
               <button type="button" class="help-tip" data-tip-i18n="tip.alertSound" aria-label="?">?</button>
             </div>
             <input id="opt-alert-sound" type="checkbox" data-setting="sound" role="switch">
+          </div>
+          <div class="sound-settings-panel" id="sound-settings-panel">
+            <label class="range-row setting-block">
+              <span><span data-i18n="settings.notificationVolume">推送提示音量</span> <b id="notification-volume-val">80%</b></span>
+              <input type="range" min="0" max="100" step="5" data-setting="notificationVolume" id="notification-volume-range">
+            </label>
+            <div class="sound-picker-block">
+              <label for="sound-tweet-select" data-i18n="settings.tweetSound">推文监控提示音（CZ / 何一 / 马斯克）</label>
+              <div class="sound-picker-row">
+                <select id="sound-tweet-select" data-setting="tweetSound">
+                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
+                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
+                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
+                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
+                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
+                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
+                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
+                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
+                  <option value="none" data-i18n="sound.none">静音（不响）</option>
+                </select>
+                <button type="button" class="secondary sound-preview-btn" data-sound-preview="tweetSound" data-i18n="settings.soundPreview">试听</button>
+              </div>
+            </div>
+            <div class="sound-picker-block">
+              <label for="sound-news-select" data-i18n="settings.newsSound">方程式快讯提示音</label>
+              <div class="sound-picker-row">
+                <select id="sound-news-select" data-setting="newsSound">
+                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
+                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
+                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
+                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
+                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
+                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
+                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
+                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
+                  <option value="none" data-i18n="sound.none">静音（不响）</option>
+                </select>
+                <button type="button" class="secondary sound-preview-btn" data-sound-preview="newsSound" data-i18n="settings.soundPreview">试听</button>
+              </div>
+            </div>
+            <div class="sound-picker-block">
+              <label for="sound-alert-select" data-i18n="settings.priceAlertSound">行情与其他推送音（盯盘 / CA）</label>
+              <div class="sound-picker-row">
+                <select id="sound-alert-select" data-setting="alertSound">
+                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
+                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
+                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
+                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
+                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
+                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
+                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
+                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
+                  <option value="none" data-i18n="sound.none">静音（不响）</option>
+                </select>
+                <button type="button" class="secondary sound-preview-btn" data-sound-preview="alertSound" data-i18n="settings.soundPreview">试听</button>
+              </div>
+            </div>
           </div>
           <div class="switch-row">
             <div class="switch-label-group">
@@ -735,6 +795,7 @@
   <script src="../common/original-mesh.js"></script>
   <script src="../common/rig.js"></script>
   <script src="../common/ui-motion.js"></script>
+  <script src="../common/sound-engine.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

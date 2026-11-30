@@ -1198,6 +1198,23 @@ input[type=range]::-webkit-slider-thumb:hover {
 .gallery-stage .stage-canvas { width: 250px; height: 275px; transform: translateY(-6px); }
 
 .settings-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sound-settings-panel {
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(246, 247, 249, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: grid;
+  gap: 10px;
+  transition: opacity 160ms ease;
+}
+.sound-settings-panel.is-muted { opacity: 0.52; }
+.sound-settings-panel .setting-block { margin-bottom: 0; }
+.sound-picker-block { display: grid; gap: 5px; }
+.sound-picker-block label { font-size: 12px; font-weight: 550; color: #4c5360; }
+.sound-picker-row { display: flex; gap: 8px; align-items: center; }
+.sound-picker-row select { flex: 1; min-width: 0; }
+.sound-preview-btn { flex: none; padding: 8px 13px; font-size: 12px; }
 .theme-picker {
   display: flex;
   flex-wrap: wrap;

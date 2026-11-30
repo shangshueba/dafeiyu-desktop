@@ -1,4 +1,4 @@
-# 大肥鱼桌面版（Dafeiyu Desktop）v1.0.1
+# 大肥鱼桌面版（Dafeiyu Desktop）v1.0.2
 
 > 跨平台透明桌面陪伴宠 · 6 套高精内置皮肤 · 方程式新闻实时快讯 · 币安行情哨兵 · 剪贴板 CA 速查 · GMGN / 币安只读小账本（支持 macOS & Windows）
 
@@ -20,6 +20,7 @@
 - 保留「大肥鱼」v0.1 原画分层立绘与 WebGL 局部网格骨骼（60 FPS 物理晃尾、眼神追随、呆毛轻摆与经典“叽”音效）。
 - 内置 **6 套高精主题皮肤**（大肥鱼、CZ、一姐、老马、皮衣黄、懂王），并支持导入符合 `4×3` 图集规范的自定义皮肤包。
 - 开箱即用：行情、快讯、CA 速查均无需填写任何 API Key；如需要查看个人资产与盈亏，可按需配置**只读权限**的 Binance 或 GMGN API。
+- **v1.0.2 更新**：新增 CZ / 何一 / 马斯克推文双路实时加速（Tree News WS 并发抢跑 ＋ 1 秒/1.5 秒专道 ETag 轮询与跨源去重），并新增 8 种消息推送提示音选择、试听与 0–100% 音量调节。
 - **v1.0.1 更新**：修复方程式新闻未订阅频道挤占 200 条本地历史导致旧消息循环弹窗、以及“全部已读”水位线与桌面排队气泡未同步持久化的缺陷。
 
 ---
@@ -53,10 +54,10 @@
 
 | 系统 / 架构 | 推荐安装包 | 说明 |
 | --- | --- | --- |
-| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.0.1-mac-arm64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.1-mac-arm64.zip`） |
-| **macOS (Intel 芯片)** | `dafeiyu-1.0.1-mac-x64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.1-mac-x64.zip`） |
-| **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.0.1-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
-| **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.0.1-win-portable.exe` | 免安装单文件，双击即可运行 |
+| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.0.2-mac-arm64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.2-mac-arm64.zip`） |
+| **macOS (Intel 芯片)** | `dafeiyu-1.0.2-mac-x64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.2-mac-x64.zip`） |
+| **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.0.2-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
+| **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.0.2-win-portable.exe` | 免安装单文件，双击即可运行 |
 | **完整性校验** | `SHA256SUMS.txt` | 所有构建产物的 SHA-256 校验清单 |
 
 ### macOS 安装与首次打开指引

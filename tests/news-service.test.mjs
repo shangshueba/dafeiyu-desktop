@@ -5,8 +5,10 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   FAST_FEED_URL,
+  REST_BASE,
   createNewsService
 } = require('../src/main/news-service');
+const newsCore = require('../src/shared/news-core');
 
 function createHeaders(map = {}) {
   const lower = new Map(Object.entries(map).map(([k, v]) => [k.toLowerCase(), v]));
@@ -392,4 +394,94 @@ test('news-service: refreshConfig does not trigger non-silent replay when non-ch
   await new Promise(r => setTimeout(r, 20));
   assert.equal(fetches, fetchesAfterStart);
   assert.equal(pushes.length, 0);
+});
+
+test('news-service: Tree tweet pushes first and later eqn REST copy merges without duplicate push', async t => {
+  const clock = Date.parse('2026-11-30T15:00:05.000Z');
+  const service = createNewsService({
+    historyStore: { read: () => ({ items: [] }), write: () => {} },
+    persistDebounceMs: 0,
+    now: () => clock,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'cz'], newsHighlightKeywords: [] })
+  });
+  t.after(() => service.stop());
+
+  const pushes = [];
+  service.on('push', e => pushes.push(e.item));
+
+  const treeTweet = newsCore.normalizeTreeNewsItem({
+    source: 'Twitter',
+    title: 'CZ 🔶 BNB (@cz_binance): Keep building.',
+    url: 'https://x.com/cz_binance/status/2127500000000000001#',
+    time: clock - 4500,
+    suggestions: [{ coin: 'BNB' }]
+  });
+  const first = service.ingestItems([treeTweet], { defaultChannel: 'cz', silent: false });
+  assert.equal(first.added, 1);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].tweetId, '2127500000000000001');
+
+  const second = service.ingestItems([{
+    no: 19100,
+    time: new Date(clock).toISOString(),
+    channels: ['cz'],
+    source: 'CZ_Binance',
+    zh: '继续建设。',
+    en: 'Keep building.',
+    coins: ['BNB'],
+    url: 'https://eqn.news/monitor/19100',
+    source_url: 'https://x.com/cz_binance/status/2127500000000000001'
+  }], { defaultChannel: 'cz', silent: false });
+
+  assert.equal(second.added, 0);
+  assert.equal(second.updated, 1);
+  assert.equal(pushes.length, 1); // No duplicate desktop popup!
+  const stored = service.getState().items[0];
+  assert.equal(stored.no, 19100);
+  assert.equal(stored.displayTitle, '继续建设。');
+});
+
+test('news-service: pollVipChannels polls subscribed VIP channels with ETag and skips unsubscribed ones', async t => {
+  const calls = [];
+  let etagSent = false;
+  const service = createNewsService({
+    historyStore: { read: () => ({ items: [] }), write: () => {} },
+    now: () => Date.parse('2026-11-30T15:00:05.000Z'),
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'cz'] }),
+    fetcher: async (url, init = {}) => {
+      calls.push({ url, ifNoneMatch: init.headers?.['If-None-Match'] });
+      if (!etagSent) {
+        etagSent = true;
+        return {
+          ok: true,
+          status: 200,
+          headers: createHeaders({ etag: '"vip-cz-1"' }),
+          json: async () => ({
+            items: [{
+              no: 19200,
+              time: '2026-11-30T15:00:02.000Z',
+              channels: ['cz'],
+              source: 'Heyibinance',
+              zh: '何一发推',
+              url: 'https://eqn.news/monitor/19200',
+              source_url: 'https://x.com/heyibinance/status/2127500000000000002'
+            }]
+          })
+        };
+      }
+      return { ok: false, status: 304, headers: createHeaders({ etag: '"vip-cz-1"' }) };
+    }
+  });
+  t.after(() => service.stop());
+
+  const r1 = await service.pollVipChannels();
+  assert.equal(r1.synced, true);
+  assert.equal(r1.added, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${REST_BASE}?channel=cz&limit=5`);
+
+  const r2 = await service.pollVipChannels();
+  assert.equal(r2.synced, true);
+  assert.equal(r2.added, 0);
+  assert.equal(calls[1].ifNoneMatch, '"vip-cz-1"');
 });

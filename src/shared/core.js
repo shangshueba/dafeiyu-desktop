@@ -7,6 +7,10 @@
 
   const UI_THEMES = Object.freeze(['obsidian', 'whale', 'emerald', 'amber', 'crimson']);
 
+  const SOUND_PRESETS = Object.freeze([
+    'chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren', 'none'
+  ]);
+
   const DEFAULTS = Object.freeze({
     enabled: true,
     skinId: 'dafeiyu',
@@ -14,6 +18,10 @@
     size: 180,
     energy: 'gentle',
     sound: true,
+    notificationVolume: 80,
+    tweetSound: 'radar',
+    newsSound: 'chime',
+    alertSound: 'coin',
     interactionSound: true,
     reducedMotion: false,
     collapsed: false,
@@ -161,6 +169,10 @@
     }
 
     result.uiTheme = UI_THEMES.includes(raw.uiTheme) ? raw.uiTheme : DEFAULTS.uiTheme;
+    result.notificationVolume = clamp(Math.round(Number(raw.notificationVolume ?? DEFAULTS.notificationVolume)), 0, 100);
+    for (const key of ['tweetSound', 'newsSound', 'alertSound']) {
+      result[key] = SOUND_PRESETS.includes(raw[key]) ? raw[key] : DEFAULTS[key];
+    }
 
     result.size = clamp(Number(raw.size ?? DEFAULTS.size), 100, 280);
     result.energy = ['quiet', 'gentle', 'lively'].includes(raw.energy) ? raw.energy : DEFAULTS.energy;
@@ -234,6 +246,7 @@
   const api = {
     DEFAULTS,
     UI_THEMES,
+    SOUND_PRESETS,
     ACTIONS,
     PHRASES,
     createSpeaker,

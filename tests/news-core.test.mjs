@@ -63,3 +63,51 @@ test('news-core: evaluates channel, block keywords, and highlight urgency', () =
   assert.equal(urgent.priority, 'urgent');
   assert.deepEqual(urgent.matchedKeywords, ['SOL']);
 });
+
+test('news-core: extracts tweet IDs, normalizes Tree News tweets, and deduplicates cross-source arrivals', () => {
+  assert.equal(newsCore.extractTweetId('https://x.com/cz_binance/status/2126998688317034870#'), '2126998688317034870');
+  assert.equal(newsCore.extractTweetId('https://eqn.news/monitor/18535'), '');
+
+  assert.equal(newsCore.normalizeTreeNewsItem({
+    source: 'Twitter',
+    title: 'CoinDesk (@CoinDesk): Something',
+    url: 'https://x.com/CoinDesk/status/2127417673000649125#'
+  }), null);
+
+  const treeTweet = newsCore.normalizeTreeNewsItem({
+    source: 'Twitter',
+    title: 'Yi He (@heyibinance): Build BNB together!',
+    url: 'https://x.com/heyibinance/status/2127068292150075632#',
+    time: 1796050000300,
+    info: { isQuote: true },
+    suggestions: [{ coin: 'BNB' }]
+  });
+  assert.ok(treeTweet);
+  assert.equal(treeTweet.id, 'tweet:2127068292150075632');
+  assert.equal(treeTweet.tweetId, '2127068292150075632');
+  assert.deepEqual(treeTweet.channels, ['cz']);
+  assert.equal(treeTweet.source, 'Heyibinance [quote]');
+  assert.equal(treeTweet.displayTitle, 'Build BNB together!');
+  assert.equal(treeTweet.url, 'https://x.com/heyibinance/status/2127068292150075632');
+  assert.deepEqual(treeTweet.coins, ['BNB']);
+
+  const eqnLater = newsCore.normalizeNewsItem({
+    no: 18599,
+    time: '2026-11-30T14:46:46.000Z',
+    channels: ['cz'],
+    source: 'Heyibinance [quote]',
+    zh: '一起建设 BNB！',
+    en: 'Build BNB together!',
+    coins: ['BNB'],
+    url: 'https://eqn.news/monitor/18599',
+    source_url: 'https://x.com/heyibinance/status/2127068292150075632'
+  });
+  assert.equal(eqnLater.tweetId, '2127068292150075632');
+  assert.equal(newsCore.findSameItemIndex([treeTweet], eqnLater), 0);
+
+  const merged = newsCore.mergeNewsItem(treeTweet, eqnLater);
+  assert.equal(merged.no, 18599);
+  assert.equal(merged.displayTitle, '一起建设 BNB！');
+  assert.equal(merged.url, 'https://eqn.news/monitor/18599');
+  assert.equal(merged.sourceUrl, 'https://x.com/heyibinance/status/2127068292150075632');
+});
