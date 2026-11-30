@@ -190,3 +190,118 @@ test('smart-money-core: parses Solana SOL buy, USDC sell, and rejects failed tx'
   });
   assert.equal(failed, null);
 });
+
+test('smart-money-core: blocks batch phishing airdrops, third-party spoofs, fee-on-transfer sends, and unsolicited Solana dusting', () => {
+  const SCAMMER = '0x4444444444444444444444444444444444444444';
+  const VICTIM_B = '0x5555555555555555555555555555555555555555';
+  const SCAM_TOKEN = '0x6666666666666666666666666666666666666666';
+
+  // 1. Third-party batch phishing airdrop (same pattern as 0xc204642c: 4 Transfer logs to 4 wallets, value 0)
+  const batchAirdrop = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: SCAMMER, to: SCAM_TOKEN, value: '0x0', input: '0xc204642c' },
+    receipt: {
+      transactionHash: '0xairdrop1',
+      status: '0x1',
+      logs: [
+        { address: SCAM_TOKEN, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(SCAMMER), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(10n ** 9n) },
+        { address: SCAM_TOKEN, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(SCAMMER), SM.padAddressTopic(VICTIM_B)], data: u256Hex(10n ** 9n) },
+        { address: SCAM_TOKEN, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(SCAMMER), SM.padAddressTopic(ROUTER_EVM)], data: u256Hex(10n ** 9n) }
+      ]
+    }
+  });
+  assert.equal(batchAirdrop, null);
+
+  // 2. Third-party spoofed fake dual-token transfer (address poisoning / no quote token spent)
+  const fakeSpoof = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: SCAMMER, to: SCAM_TOKEN, value: '0x0', input: '0x12345678' },
+    receipt: {
+      transactionHash: '0xspoof2',
+      status: '0x1',
+      logs: [
+        { address: SCAM_TOKEN, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(SCAMMER)], data: u256Hex(100n) },
+        { address: SCAM_TOKEN, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(SCAMMER), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(500n) }
+      ]
+    }
+  });
+  assert.equal(fakeSpoof, null);
+
+  // 3. Self-initiated fee-on-transfer wallet send (2 Transfer logs, zero quote/native received, no DEX Swap log)
+  const taxSend = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: WALLET_EVM, to: TOKEN_EVM, value: '0x0', input: '0xa9059cbb0000' },
+    receipt: {
+      transactionHash: '0xtaxsend3',
+      status: '0x1',
+      logs: [
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(VICTIM_B)], data: u256Hex(950n) },
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(SCAM_TOKEN)], data: u256Hex(50n) }
+      ]
+    }
+  });
+  assert.equal(taxSend, null);
+
+  // 4. Legitimate DEX/Four.meme sell where Swap topic is emitted even without direct WBNB Withdrawal log
+  const fourSaleTopic = '0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19';
+  const dexSell = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: WALLET_EVM, to: ROUTER_EVM, value: '0x0', input: '0x18cbafe5' },
+    receipt: {
+      transactionHash: '0xdexsell4',
+      status: '0x1',
+      logs: [
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(ROUTER_EVM)], data: u256Hex(1000n) },
+        { address: ROUTER_EVM, topics: [fourSaleTopic], data: '0x' }
+      ]
+    }
+  });
+  assert.equal(dexSell?.side, 'sell');
+
+  // 5. Legitimate AA/limit-order buy initiated by relayer where watched wallet actually spent USDT >= 0.5
+  const relayerBuy = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: SCAMMER, to: ROUTER_EVM, value: '0x0', input: '0x38ed1739' },
+    receipt: {
+      transactionHash: '0xaa5',
+      status: '0x1',
+      logs: [
+        { address: USDT_BSC, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(ROUTER_EVM)], data: u256Hex(250n * 10n ** 18n) },
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(ROUTER_EVM), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(10000n * 10n ** 18n) }
+      ]
+    }
+  });
+  assert.equal(relayerBuy?.side, 'buy');
+  assert.equal(relayerBuy?.quoteSymbol, 'USDT');
+
+  // 6. Unsolicited Solana airdrop / dusting (wallet is NOT signer and spent no stablecoin)
+  const solAirdrop = SM.parseSolanaTxSwap({
+    walletAddress: WALLET_SOL,
+    signature: 'sigAirdrop1',
+    tx: {
+      blockTime: 1796060000,
+      transaction: {
+        message: {
+          accountKeys: [
+            { pubkey: '11111111111111111111111111111111', signer: true },
+            { pubkey: WALLET_SOL, signer: false }
+          ]
+        }
+      },
+      meta: {
+        err: null,
+        fee: 5000,
+        preBalances: [1_000_000_000, 1_000_000_000],
+        postBalances: [999_995_000, 1_000_000_000],
+        preTokenBalances: [],
+        postTokenBalances: [{ owner: WALLET_SOL, mint: TOKEN_SOL, uiTokenAmount: { uiAmountString: '1' } }]
+      }
+    }
+  });
+  assert.equal(solAirdrop, null);
+});

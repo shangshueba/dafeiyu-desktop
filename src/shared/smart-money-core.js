@@ -67,6 +67,19 @@
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
   const WITHDRAWAL_TOPIC = '0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65';
   const DEPOSIT_TOPIC = '0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c';
+  const MIN_NATIVE_WEI = 100000000000000n; // 0.0001 native BNB/ETH
+
+  const DEX_SWAP_TOPICS = Object.freeze(new Set([
+    '0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822', // Uniswap/Pancake V2 Swap
+    '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', // Uniswap V3 Swap
+    '0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83', // PancakeSwap V3 Swap
+    '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', // Uniswap V4 Swap
+    '0x7db52723a3b2cdd6164364b3b766e0c75d2906272ac23b870865568500a08d22', // Four.meme TokenPurchase
+    '0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19', // Four.meme TokenSale
+    '0x2170c741c41531aec20e7c107c24eecfdd15e69c9bb0a8dd37b1840b9e0b207b', // Balancer V2 Swap
+    '0x8b3e96f2b889fa771c53c981b40daf005f63f637f1869f707052d15a3dd97140', // Curve TokenExchange
+    '0xd013ca23e77a65003c2c659c5442c00c805371b7fc1ebd4c206c41d1536bd90b'  // Curve TokenExchangeUnderlying
+  ]));
 
   const QUOTE_TOKENS = Object.freeze({
     bsc: Object.freeze({
@@ -233,13 +246,19 @@
     return BigInt(hex);
   }
 
+  function isMeaningfulQuote(quoteMeta, amount) {
+    const threshold = quoteMeta?.isWrappedNative ? 0.0001 : 0.5;
+    return Number.isFinite(amount) && amount >= threshold;
+  }
+
   /**
    * Parses an EVM transaction + receipt to detect a smart-money token swap (buy or sell).
-   * Ignores failed receipts and plain ERC-20 wallet-to-wallet transfers.
+   * Blocks failed receipts, plain transfers, third-party phishing airdrops, and dusting spoofs.
    */
   function parseEvmReceiptSwap({ chain, walletAddress, tx, receipt }) {
     const chainInfo = CHAINS[chain];
     if (!chainInfo || chainInfo.type !== 'evm') return null;
+    if (!tx || typeof tx !== 'object') return null;
     if (!receipt || receipt.status === '0x0' || !Array.isArray(receipt.logs) || !receipt.logs.length) {
       return null;
     }
@@ -249,12 +268,16 @@
     const deltas = new Map();
     const quoteMap = QUOTE_TOKENS[chain] || {};
     let transferLogCount = 0;
+    let hasDexSwapLog = false;
     let wrappedWithdrawalDirect = 0n;
     let wrappedWithdrawalRouter = 0n;
 
     for (const log of receipt.logs) {
       const topics = Array.isArray(log?.topics) ? log.topics : [];
       const topic0 = String(topics[0] || '').toLowerCase();
+      if (DEX_SWAP_TOPICS.has(topic0)) {
+        hasDexSwapLog = true;
+      }
       const tokenAddr = String(log?.address || '').toLowerCase();
       if (!/^0x[0-9a-f]{40}$/.test(tokenAddr)) continue;
 
@@ -279,13 +302,14 @@
       }
     }
 
-    const txFrom = String(tx?.from || '').toLowerCase();
-    const txTo = String(tx?.to || '').toLowerCase();
-    const txInput = String(tx?.input || '').toLowerCase();
-    const nativeOut = txFrom === wallet ? parseBigHex(tx?.value || '0x0') : 0n;
+    const txFrom = String(tx.from || '').toLowerCase();
+    const txTo = String(tx.to || '').toLowerCase();
+    const txInput = String(tx.input || '').toLowerCase();
+    const isInitiator = txFrom === wallet;
+    const nativeOut = isInitiator ? parseBigHex(tx.value || '0x0') : 0n;
     const nativeIn = wrappedWithdrawalDirect > 0n
       ? wrappedWithdrawalDirect
-      : (txFrom === wallet ? wrappedWithdrawalRouter : 0n);
+      : (isInitiator ? wrappedWithdrawalRouter : 0n);
 
     // Filter out plain ERC-20 transfer(address,uint256)
     if (
@@ -312,35 +336,50 @@
 
     if (!nonQuote.length) return null;
 
-    const quoteSpent = quoteFlows.filter(q => q.delta < 0n).sort((a, b) => (a.delta < b.delta ? -1 : 1));
-    const quoteReceived = quoteFlows.filter(q => q.delta > 0n).sort((a, b) => (b.delta > a.delta ? 1 : -1));
+    const quoteSpent = quoteFlows
+      .filter(q => q.delta < 0n && isMeaningfulQuote(q, formatBigUnits(-q.delta, q.decimals)))
+      .sort((a, b) => (a.delta < b.delta ? -1 : 1));
+    const quoteReceived = quoteFlows
+      .filter(q => q.delta > 0n && isMeaningfulQuote(q, formatBigUnits(q.delta, q.decimals)))
+      .sort((a, b) => (b.delta > a.delta ? 1 : -1));
     const buys = nonQuote.filter(t => t.delta > 0n).sort((a, b) => (b.delta > a.delta ? 1 : -1));
     const sells = nonQuote.filter(t => t.delta < 0n).sort((a, b) => (a.delta < b.delta ? -1 : 1));
+
+    const canVerifyBuy = buys.length > 0 && (
+      isInitiator
+        ? (quoteSpent.length > 0 || nativeOut >= MIN_NATIVE_WEI || (sells.length > 0 && hasDexSwapLog && txTo !== buys[0].tokenAddr))
+        : quoteSpent.length > 0
+    );
+    const canVerifySell = sells.length > 0 && (
+      isInitiator
+        ? (quoteReceived.length > 0 || nativeIn >= MIN_NATIVE_WEI || (hasDexSwapLog && txTo !== sells[0].tokenAddr))
+        : quoteReceived.length > 0
+    );
 
     let side = '';
     let primary = null;
     let quoteSymbol = chainInfo.nativeSymbol;
     let quoteAmount = 0;
 
-    if (buys.length && (nativeOut > 0n || quoteSpent.length > 0 || transferLogCount >= 2)) {
+    if (canVerifyBuy) {
       side = 'buy';
       primary = buys[0];
       if (quoteSpent.length) {
         const q = quoteSpent[0];
         quoteSymbol = q.symbol;
         quoteAmount = formatBigUnits(-q.delta, q.decimals);
-      } else if (nativeOut > 0n) {
+      } else if (nativeOut >= MIN_NATIVE_WEI) {
         quoteSymbol = chainInfo.nativeSymbol;
         quoteAmount = formatBigUnits(nativeOut, chainInfo.nativeDecimals);
       }
-    } else if (sells.length && (nativeIn > 0n || quoteReceived.length > 0 || transferLogCount >= 2)) {
+    } else if (canVerifySell) {
       side = 'sell';
       primary = sells[0];
       if (quoteReceived.length) {
         const q = quoteReceived[0];
         quoteSymbol = q.symbol;
         quoteAmount = formatBigUnits(q.delta, q.decimals);
-      } else if (nativeIn > 0n) {
+      } else if (nativeIn >= MIN_NATIVE_WEI) {
         quoteSymbol = chainInfo.nativeSymbol;
         quoteAmount = formatBigUnits(nativeIn, chainInfo.nativeDecimals);
       }
@@ -356,7 +395,7 @@
       rawTokenAmount: (primary.delta < 0n ? -primary.delta : primary.delta).toString(),
       quoteSymbol,
       quoteAmount,
-      txHash: String(receipt.transactionHash || tx?.hash || '').trim(),
+      txHash: String(receipt.transactionHash || tx.hash || '').trim(),
       blockNumber: parseInt(receipt.blockNumber || '0x0', 16) || 0
     };
   }
@@ -392,8 +431,15 @@
     const wallet = canonicalAddress('sol', walletAddress);
     if (!isValidAddress('sol', wallet)) return null;
 
+    const rawKeys = tx?.transaction?.message?.accountKeys || [];
     const keys = extractSolanaAccountKeys(tx);
     const idx = keys.indexOf(wallet);
+    const keyEntry = idx !== -1 ? rawKeys[idx] : null;
+    const isSigner = idx !== -1 && (
+      typeof keyEntry === 'object' && keyEntry !== null && typeof keyEntry.signer === 'boolean'
+        ? keyEntry.signer
+        : idx === 0
+    );
     let solDelta = 0;
     if (idx !== -1 && Array.isArray(tx.meta.preBalances) && Array.isArray(tx.meta.postBalances)) {
       const pre = Number(tx.meta.preBalances[idx] || 0);
@@ -429,15 +475,18 @@
     const totalSolDelta = solDelta + wsolDelta;
     const buys = nonQuote.filter(t => t.delta > 0).sort((a, b) => b.delta - a.delta);
     const sells = nonQuote.filter(t => t.delta < 0).sort((a, b) => a.delta - b.delta);
-    const spentStables = stableQuotes.filter(q => q.delta < -0.1).sort((a, b) => a.delta - b.delta);
-    const gainedStables = stableQuotes.filter(q => q.delta > 0.1).sort((a, b) => b.delta - a.delta);
+    const spentStables = stableQuotes.filter(q => q.delta <= -0.5).sort((a, b) => a.delta - b.delta);
+    const gainedStables = stableQuotes.filter(q => q.delta >= 0.5).sort((a, b) => b.delta - a.delta);
+
+    const canBuy = buys.length > 0 && (isSigner ? (totalSolDelta <= -0.001 || spentStables.length > 0) : spentStables.length > 0);
+    const canSell = sells.length > 0 && (isSigner ? (totalSolDelta >= 0.001 || gainedStables.length > 0) : gainedStables.length > 0);
 
     let side = '';
     let primary = null;
     let quoteSymbol = 'SOL';
     let quoteAmount = 0;
 
-    if (buys.length && (totalSolDelta <= -0.0005 || spentStables.length > 0)) {
+    if (canBuy) {
       side = 'buy';
       primary = buys[0];
       if (spentStables.length && Math.abs(totalSolDelta) < 0.02) {
@@ -450,7 +499,7 @@
         quoteSymbol = spentStables[0].symbol;
         quoteAmount = Math.abs(spentStables[0].delta);
       }
-    } else if (sells.length && (totalSolDelta >= 0.0005 || gainedStables.length > 0)) {
+    } else if (canSell) {
       side = 'sell';
       primary = sells[0];
       if (gainedStables.length && Math.abs(totalSolDelta) < 0.02) {
@@ -487,6 +536,7 @@
     TRANSFER_TOPIC,
     WITHDRAWAL_TOPIC,
     DEPOSIT_TOPIC,
+    DEX_SWAP_TOPICS,
     QUOTE_TOKENS,
     isValidAddress,
     canonicalAddress,
