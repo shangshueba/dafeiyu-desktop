@@ -18,6 +18,7 @@ jobs:
   build-mac:
     name: Build macOS (arm64 + x64)
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,8 +37,22 @@ jobs:
 
       - name: Build macOS DMG & ZIP
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: npm run dist:mac
+
+      - name: Verify Apple signature and notarization
+        run: |
+          set -euo pipefail
+          for app in "dist/mac-arm64/大肥鱼.app" "dist/mac/大肥鱼.app"; do
+            echo "=== Checking $app ==="
+            codesign --verify --deep --strict --verbose=2 "$app"
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+          done
 
       - name: Upload macOS installers
         uses: actions/upload-artifact@v4
@@ -116,22 +131,15 @@ jobs:
 
           ## 安装包选择
 
-          > [!IMPORTANT]
-          > **macOS 提示“‘大肥鱼’已损坏，无法打开”怎么办？**
-          > 本开源社区版已通过 `codesign --verify --deep --strict` 规范自签名，**安装包本身并未损坏**；由于未购买 Apple Developer 商业公证证书，浏览器下载后会附带 macOS 隔离标记并触发该拦截（较新系统不会在“隐私与安全性”里出现“仍要打开”）。将应用拖入「应用程序（Applications）」后，可直接点击下方代码块右上角按钮复制，或双击 `.dmg` 窗口内的 **`复制终端命令.txt`** 复制并在「终端」粘贴回车：
-          > ```bash
-          > xattr -cr /Applications/大肥鱼.app
-          > ```
-
           - **macOS (Apple Silicon M1–M4)**：`dafeiyu-*-mac-arm64.dmg`（或 `dafeiyu-*-mac-arm64.zip`）
           - **macOS (Intel 芯片)**：`dafeiyu-*-mac-x64.dmg`（或 `dafeiyu-*-mac-x64.zip`）
           - **Windows 10 / 11 (64 位 安装版)**：`dafeiyu-*-win-setup.exe`
           - **Windows 10 / 11 (64 位 绿色便携版)**：`dafeiyu-*-win-portable.exe`
           - **校验文件**：`SHA256SUMS.txt`
 
-          ## 首次打开提示说明
+          ## 安装与验证说明
 
-          - **macOS**：将应用拖入「应用程序」后，在终端执行 `xattr -cr /Applications/大肥鱼.app`（命令已附在 `.dmg` 窗口内的 `复制终端命令.txt` 中，双击即可复制）。
+          - **macOS**：已通过 Apple Developer ID 官方签名与 **Apple 官方公证（Notarized）**，打开 `.dmg` 将「大肥鱼」拖入「应用程序」后即可直接双击启动，无任何隔离弹窗。
           - **Windows**：如遇 SmartScreen 提示，点击 **更多信息 → 仍要运行**。
 
           > **安全说明**：本发行包不含任何 API Key、Secret 或个人钱包地址；如需查看个人账户资产，请在软件内自行填入只读权限凭据，所有凭据均通过系统密钥库（macOS 钥匙串 / Windows DPAPI）本地加密保存。

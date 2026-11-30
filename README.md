@@ -48,19 +48,12 @@
 
 ## 下载与安装（Windows / macOS）
 
-> [!IMPORTANT]
-> **macOS 提示“‘大肥鱼’已损坏，无法打开”必看：**
-> 本开源社区版采用本地规范自签名（已通过 `codesign --verify --deep --strict` 完整性校验），**文件本身并未损坏**。因未购买付费 Apple 开发者公证证书，通过浏览器下载的文件会被 macOS 自动加上隔离属性而触发该拦截提示（且较新 M 芯片系统不会在“隐私与安全性”里出现“仍要打开”按钮）。拖入「应用程序」后，可直接点击下方代码块右上角按钮复制，或双击 `.dmg` 安装窗口内的 **`复制终端命令.txt`** 复制，并在**终端**粘贴回车：
-> ```bash
-> xattr -cr /Applications/大肥鱼.app
-> ```
-
 普通用户请直接前往 [GitHub Releases 最新版](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) 下载对应系统的安装包（**请勿使用源码页的 Download ZIP，该压缩包不含已构建的可执行文件**）：
 
 | 系统 / 架构 | 推荐安装包 | 说明 |
 | --- | --- | --- |
-| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.0.0-mac-arm64.dmg` | 推荐安装镜像（也提供免镜像 `dafeiyu-1.0.0-mac-arm64.zip`） |
-| **macOS (Intel 芯片)** | `dafeiyu-1.0.0-mac-x64.dmg` | 推荐安装镜像（也提供免镜像 `dafeiyu-1.0.0-mac-x64.zip`） |
+| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.0.0-mac-arm64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.0-mac-arm64.zip`） |
+| **macOS (Intel 芯片)** | `dafeiyu-1.0.0-mac-x64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.0.0-mac-x64.zip`） |
 | **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.0.0-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
 | **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.0.0-win-portable.exe` | 免安装单文件，双击即可运行 |
 | **完整性校验** | `SHA256SUMS.txt` | 所有构建产物的 SHA-256 校验清单 |
@@ -69,10 +62,7 @@
 
 1. 根据 Mac 芯片型号下载 `mac-arm64`（M 系列）或 `mac-x64`（Intel）对应的 `.dmg`（或 `.zip`）。
 2. 双击打开 `.dmg`，将 **大肥鱼** 拖入 **Applications（应用程序）** 文件夹。
-3. **首次打开清理隔离属性（仅首次安装需执行一次）**：由于未购买 Apple 商业公证证书，浏览器下载后直接打开会提示“已损坏，无法打开”。可在上方代码块直接点复制，或双击 `.dmg` 窗口底部的 **`复制终端命令.txt`** 复制第一行命令，按 `Command + 空格` 打开「终端（Terminal）」粘贴并回车：
-   ```bash
-   xattr -cr /Applications/大肥鱼.app
-   ```
+3. **直接双击打开即可**：macOS 正式包已使用 Apple Developer ID 签名并通过 **Apple 官方公证（Notarized）**，无需终端命令或额外绕过拦截，双击即可正常启动。
 4. **浏览器前台感知授权（可选）**：首次在 Chrome / Edge / Safari 页面单击桌宠时，macOS 会弹出一次“自动化”授权框以读取当前活动标签页地址，点击“允许”即可实现看盘页面自动分流；若暂不授权，程序会自动回退为窗口标题识别。
 
 ### Windows 安装与首次打开指引

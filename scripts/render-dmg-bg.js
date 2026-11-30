@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-/* Render crisp 1x (600x456) and 2x Retina (1200x912) macOS DMG installer background images. */
+/* Render crisp 1x (560x380) and 2x Retina (1120x760) macOS DMG drag-to-install background images. */
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, nativeImage } = require('electron');
+const { app, BrowserWindow } = require('electron');
 
 const BUILD_DIR = path.join(__dirname, '..', 'build');
 const OUT_1X = path.join(BUILD_DIR, 'dmg-bg.png');
 const OUT_2X = path.join(BUILD_DIR, 'dmg-bg@2x.png');
 
-const W = 600;
-const H = 456;
+const W = 560;
+const H = 380;
 
 const HTML = `<!doctype html>
 <html lang="zh-CN">
@@ -21,9 +21,9 @@ const HTML = `<!doctype html>
     width: ${W}px;
     height: ${H}px;
     overflow: hidden;
-    background: #f2f4f8;
+    background: #f4f6fa;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
-    color: #1e293b;
+    color: #0f172a;
     -webkit-font-smoothing: antialiased;
   }
   .canvas {
@@ -31,157 +31,86 @@ const HTML = `<!doctype html>
     width: ${W}px;
     height: ${H}px;
     background:
-      radial-gradient(420px 240px at 50% 0%, rgba(59, 130, 246, 0.08), transparent 72%),
-      #f2f4f8;
+      radial-gradient(460px 220px at 50% 0%, rgba(59, 130, 246, 0.11), transparent 72%),
+      #f4f6fa;
   }
-  .guide-card {
+  .header {
     position: absolute;
-    left: 24px;
-    top: 16px;
-    width: 552px;
-    padding: 13px 16px 13px;
-    border-radius: 14px;
-    background: #ffffff;
-    border: 1px solid #d7e1ef;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
-  }
-  .card-head {
+    left: 28px;
+    right: 28px;
+    top: 26px;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
+    gap: 8px;
+    text-align: center;
   }
-  .card-title {
-    display: flex;
+  .title-row {
+    display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 13.5px;
-    font-weight: 700;
+    gap: 10px;
+  }
+  .title-row h1 {
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.2px;
     color: #0f172a;
   }
   .badge {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 600;
     color: #1d4ed8;
     background: #eff6ff;
     border: 1px solid #bfdbfe;
-    padding: 2px 8px;
+    padding: 3px 10px;
     border-radius: 99px;
   }
-  .steps {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: #334155;
-  }
-  .step-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .step-num {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: #2563eb;
-    color: #ffffff;
-    font-size: 10.5px;
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-  .cmd-bar {
-    margin-top: 8px;
-    padding: 7px 12px;
-    border-radius: 8px;
-    background: #1e293b;
-    color: #f8fafc;
-    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+  .subtitle {
     font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .cmd-prompt {
-    color: #60a5fa;
-    margin-right: 6px;
-    user-select: none;
-  }
-  .cmd-hint {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
-    font-size: 10.5px;
     font-weight: 500;
-    color: #94a3b8;
+    color: #475569;
   }
   .arrow-wrap {
     position: absolute;
-    left: 258px;
-    top: 202px;
-    width: 84px;
+    left: 240px;
+    top: 184px;
+    width: 80px;
     height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .file-hint {
+  .footer-hint {
     position: absolute;
     left: 0;
     right: 0;
-    top: 306px;
+    top: 326px;
     text-align: center;
     font-size: 11.5px;
-    font-weight: 600;
-    color: #475569;
-  }
-  .file-hint span {
-    display: inline-block;
-    padding: 3px 12px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.85);
-    border: 1px solid #dbe3ef;
+    font-weight: 500;
+    color: #64748b;
   }
 </style>
 </head>
 <body>
   <div class="canvas">
-    <div class="guide-card">
-      <div class="card-head">
-        <div class="card-title">macOS 安装与首次打开提示</div>
-        <span class="badge">开源未公证版 · 首次需清理隔离属性</span>
+    <div class="header">
+      <div class="title-row">
+        <h1>大肥鱼桌面版</h1>
+        <span class="badge">Apple 官方签名与公证</span>
       </div>
-      <div class="steps">
-        <div class="step-row">
-          <span class="step-num">1</span>
-          <span>将下方 <strong>「大肥鱼」</strong> 拖入右侧 <strong>Applications</strong> 文件夹完成安装</span>
-        </div>
-        <div class="step-row">
-          <span class="step-num">2</span>
-          <span>如提示“已损坏，无法打开”，双击底部 <strong>复制终端命令.txt</strong> 复制并在「终端」粘贴回车：</span>
-        </div>
-      </div>
-      <div class="cmd-bar">
-        <div><span class="cmd-prompt">$</span>xattr -cr /Applications/大肥鱼.app</div>
-        <span class="cmd-hint">首次安装执行一次即可</span>
-      </div>
+      <div class="subtitle">将左侧「大肥鱼」拖入右侧 Applications 文件夹即可完成安装</div>
     </div>
 
     <div class="arrow-wrap">
-      <svg width="68" height="36" viewBox="0 0 68 36" fill="none">
-        <path d="M6 12 H38 V4 L62 18 L38 32 V24 H6 Z"
+      <svg width="72" height="36" viewBox="0 0 72 36" fill="none">
+        <path d="M6 12 H42 V4 L66 18 L42 32 V24 H6 Z"
               fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
               stroke-dasharray="4 3" stroke-linejoin="round"/>
       </svg>
     </div>
 
-    <div class="file-hint">
-      <span>▼ 双击或按空格预览下方文件，直接复制终端命令 ▼</span>
-    </div>
+    <div class="footer-hint">安装完成后可直接双击打开 · 开源透明 · 本地运行</div>
   </div>
 </body>
 </html>`;
@@ -219,15 +148,14 @@ async function captureAtScale(scale, outPath) {
     : img;
   fs.writeFileSync(outPath, finalImg.toPNG());
   win.destroy();
-  return nativeImage.createFromPath(outPath).getSize();
 }
 
 app.whenReady().then(async () => {
   try {
     fs.mkdirSync(BUILD_DIR, { recursive: true });
-    const s1 = await captureAtScale(1, OUT_1X);
-    const s2 = await captureAtScale(2, OUT_2X);
-    console.log('DMG_BG_RENDERED', JSON.stringify({ out1x: OUT_1X, size1x: s1, out2x: OUT_2X, size2x: s2 }));
+    await captureAtScale(1, OUT_1X);
+    await captureAtScale(2, OUT_2X);
+    console.log('DMG_BG_RENDERED', JSON.stringify({ out1x: OUT_1X, out2x: OUT_2X }));
     app.quit();
   } catch (err) {
     console.error('DMG_BG_FAIL', err);

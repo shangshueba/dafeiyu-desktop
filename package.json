@@ -19,7 +19,7 @@
     "test:smoke": "node tests/electron-smoke.mjs",
     "pack:mac": "node -e \"const {spawnSync}=require('child_process');process.exit(spawnSync('npx',['electron-builder','--mac','--dir'],{stdio:'inherit',shell:true,env:{...process.env,CSC_IDENTITY_AUTO_DISCOVERY:'false'}}).status??1)\"",
     "pack:win": "node -e \"const {spawnSync}=require('child_process');process.exit(spawnSync('npx',['electron-builder','--win','--dir'],{stdio:'inherit',shell:true,env:{...process.env,CSC_IDENTITY_AUTO_DISCOVERY:'false'}}).status??1)\"",
-    "dist:mac": "node -e \"const {spawnSync}=require('child_process');process.exit(spawnSync('npx',['electron-builder','--mac','--publish','never'],{stdio:'inherit',shell:true,env:{...process.env,CSC_IDENTITY_AUTO_DISCOVERY:'false'}}).status??1)\"",
+    "dist:mac": "node -e \"const {spawnSync}=require('child_process');const env={...process.env};if(!env.CSC_LINK)env.CSC_IDENTITY_AUTO_DISCOVERY='false';process.exit(spawnSync('npx',['electron-builder','--mac','--publish','never'],{stdio:'inherit',shell:true,env}).status??1)\"",
     "dist:win": "node -e \"const {spawnSync}=require('child_process');process.exit(spawnSync('npx',['electron-builder','--win','--publish','never'],{stdio:'inherit',shell:true,env:{...process.env,CSC_IDENTITY_AUTO_DISCOVERY:'false'}}).status??1)\""
   },
   "dependencies": {
@@ -48,6 +48,11 @@
     "mac": {
       "category": "public.app-category.utilities",
       "icon": "assets/icons/app-icon-mac.icns",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
       "artifactName": "dafeiyu-${version}-mac-${arch}.${ext}",
       "target": [
         {
@@ -71,27 +76,21 @@
     },
     "dmg": {
       "background": "build/dmg-bg.png",
-      "iconSize": 80,
+      "iconSize": 84,
       "window": {
-        "width": 600,
-        "height": 456
+        "width": 560,
+        "height": 380
       },
       "contents": [
         {
-          "x": 160,
-          "y": 222
+          "x": 150,
+          "y": 204
         },
         {
-          "x": 440,
-          "y": 222,
+          "x": 410,
+          "y": 204,
           "type": "link",
           "path": "/Applications"
-        },
-        {
-          "x": 300,
-          "y": 376,
-          "type": "file",
-          "path": "复制终端命令.txt"
         }
       ]
     },
