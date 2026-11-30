@@ -195,7 +195,7 @@ function registerIpc({
   ipcMain.handle('finance:gmgn:peek', async (_event, chain) => ({ finance: await gmgn.peek(chain) }));
 
   // Equation News IPC
-  ipcMain.handle('news:sync', async () => newsService.syncNow({ silent: false }));
+  ipcMain.handle('news:sync', async () => newsService.syncNow({ silent: true }));
   ipcMain.handle('news:mark-read', (_event, id) => newsService.markRead(id));
   ipcMain.handle('news:mark-all-read', () => newsService.markAllRead());
   ipcMain.handle('news:replay', (_event, id) => {

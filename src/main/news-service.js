@@ -11,6 +11,8 @@ const FALLBACK_POLL_MS = 20000;
 const FULL_RECONCILE_MS = 60000;
 const PERSIST_DEBOUNCE_MS = 1500;
 const MAX_HISTORY = 200;
+const MAX_SEEN_IDS = 3000;
+const MAX_POPUP_AGE_MS = 15 * 60 * 1000;
 
 function createNewsService({
   historyStore,
@@ -22,13 +24,64 @@ function createNewsService({
   fastPollMs = FAST_POLL_MS,
   fallbackPollMs = FALLBACK_POLL_MS,
   reconcileMs = FULL_RECONCILE_MS,
-  persistDebounceMs = PERSIST_DEBOUNCE_MS
+  persistDebounceMs = PERSIST_DEBOUNCE_MS,
+  maxPopupAgeMs = MAX_POPUP_AGE_MS
 } = {}) {
   const emitter = new EventEmitter();
   const saved = historyStore?.read?.() || { items: [] };
   let items = Array.isArray(saved.items)
     ? saved.items.map(raw => newsCore.normalizeNewsItem(raw)).filter(Boolean).slice(0, MAX_HISTORY)
     : [];
+
+  let readAllBeforeMs = Number.isFinite(saved?.readAllBeforeMs) && saved.readAllBeforeMs > 0
+    ? saved.readAllBeforeMs
+    : 0;
+
+  const seenIds = new Set(
+    Array.isArray(saved?.seenIds)
+      ? saved.seenIds.filter(id => typeof id === 'string' && id)
+      : []
+  );
+
+  function seenKeysForItem(item) {
+    const keys = [];
+    if (item?.id) keys.push(String(item.id));
+    if (item?.no) keys.push(`eqn:${item.no}`);
+    return keys;
+  }
+
+  function recordSeen(item) {
+    for (const key of seenKeysForItem(item)) {
+      seenIds.delete(key);
+      seenIds.add(key);
+    }
+    while (seenIds.size > MAX_SEEN_IDS) {
+      const oldest = seenIds.values().next().value;
+      if (!oldest) break;
+      seenIds.delete(oldest);
+    }
+  }
+
+  function hasSeen(item) {
+    return seenKeysForItem(item).some(key => seenIds.has(key));
+  }
+
+  for (const existingItem of items) {
+    if (readAllBeforeMs > 0 && existingItem.timestampMs <= readAllBeforeMs && !existingItem.read) {
+      existingItem.read = true;
+    }
+    recordSeen(existingItem);
+  }
+
+  function getSubscribedChannels(settings = getSettings()) {
+    return Array.isArray(settings?.newsChannels) && settings.newsChannels.length
+      ? settings.newsChannels
+      : ['main', 'binance'];
+  }
+
+  function channelsSig(settings = getSettings()) {
+    return [...new Set(getSubscribedChannels(settings))].sort().join(',');
+  }
 
   let running = false;
   let ws = null;
@@ -44,6 +97,7 @@ function createNewsService({
   let persistDirty = false;
   let lastEmittedStatusSig = '';
   let fastPollIntervalActive = 0;
+  let lastChannelsSig = channelsSig();
   let reconnectAttempt = 0;
   let syncInFlight = null;
   let fastPollInFlight = null;
@@ -55,7 +109,11 @@ function createNewsService({
     persistTimer = null;
     if (!persistDirty) return;
     persistDirty = false;
-    historyStore?.write?.({ items: items.slice(0, MAX_HISTORY) });
+    historyStore?.write?.({
+      items: items.slice(0, MAX_HISTORY),
+      seenIds: Array.from(seenIds).slice(-MAX_SEEN_IDS),
+      readAllBeforeMs
+    });
   }
 
   function schedulePersist() {
@@ -115,6 +173,8 @@ function createNewsService({
   function ingestItems(rawList, { defaultChannel = 'main', silent = false } = {}) {
     if (!Array.isArray(rawList) || !rawList.length) return { added: 0, updated: 0 };
     const settings = getSettings();
+    const subscribed = getSubscribedChannels(settings);
+    const currentTime = now();
     let added = 0;
     let updated = 0;
     const newlyPushed = [];
@@ -122,9 +182,13 @@ function createNewsService({
     for (const raw of rawList) {
       const normalized = newsCore.normalizeNewsItem(raw, { defaultChannel });
       if (!normalized) continue;
+      const matchesSubscribed = (normalized.channels || ['main']).some(ch => subscribed.includes(ch));
+      if (!matchesSubscribed) continue;
+
       const idx = newsCore.findSameItemIndex(items, normalized);
       if (idx !== -1) {
         const merged = newsCore.mergeNewsItem(items[idx], normalized);
+        recordSeen(merged);
         if (JSON.stringify(merged) !== JSON.stringify(items[idx])) {
           items[idx] = merged;
           updated++;
@@ -132,11 +196,26 @@ function createNewsService({
         continue;
       }
 
-      if (silent) normalized.read = true;
+      const wasSeen = hasSeen(normalized);
+      const beforeReadAll = readAllBeforeMs > 0 && normalized.timestampMs <= readAllBeforeMs;
+      const tooOldForPopup = maxPopupAgeMs > 0 && (currentTime - normalized.timestampMs) > maxPopupAgeMs;
+      recordSeen(normalized);
+
+      if (wasSeen) {
+        normalized.read = true;
+        const oldestStoredTs = items.length ? (items[items.length - 1]?.timestampMs || 0) : 0;
+        if (items.length < MAX_HISTORY || normalized.timestampMs > oldestStoredTs) {
+          items.push(normalized);
+          added++;
+        }
+        continue;
+      }
+
+      if (silent || beforeReadAll || tooOldForPopup) normalized.read = true;
       items.push(normalized);
       added++;
 
-      if (!silent && settings.newsEnabled) {
+      if (!silent && !beforeReadAll && !tooOldForPopup && settings.newsEnabled) {
         const verdict = newsCore.evaluateNewsItem(normalized, settings);
         if (verdict.deliver) {
           newlyPushed.push({
@@ -392,9 +471,10 @@ function createNewsService({
     if (running) return;
     running = true;
     const settings = getSettings();
+    lastChannelsSig = channelsSig(settings);
     if (!settings.newsEnabled || offlineMode) return;
 
-    syncNow({ silent: items.length === 0 }).catch(() => {});
+    syncNow({ silent: true }).catch(() => {});
     connectWs();
     scheduleTimers();
   }
@@ -413,8 +493,11 @@ function createNewsService({
   }
 
   function refreshConfig() {
-    const enabled = Boolean(getSettings().newsEnabled);
+    const settings = getSettings();
+    const enabled = Boolean(settings.newsEnabled);
+    const nextSig = channelsSig(settings);
     if (!enabled) {
+      lastChannelsSig = nextSig;
       stop();
       return;
     }
@@ -422,8 +505,10 @@ function createNewsService({
       start();
     } else if (!offlineMode) {
       scheduleTimers();
-      pollFast({ silent: false }).catch(() => {});
-      syncNow({ silent: false }).catch(() => {});
+      if (nextSig !== lastChannelsSig) {
+        lastChannelsSig = nextSig;
+        syncNow({ silent: true }).catch(() => {});
+      }
     }
   }
 
@@ -435,38 +520,51 @@ function createNewsService({
     }
     reconnectAttempt = 0;
     connectWs();
-    syncNow({ silent: false }).catch(() => {});
+    syncNow({ silent: true }).catch(() => {});
   }
 
   function markRead(id) {
     let changed = false;
     for (const item of items) {
-      if (item.id === id && !item.read) {
-        item.read = true;
-        changed = true;
+      if (item.id === id) {
+        recordSeen(item);
+        if (!item.read) {
+          item.read = true;
+          changed = true;
+        }
       }
     }
     if (changed) {
-      schedulePersist();
+      persistDirty = true;
+      flushPersist();
       emitStatusIfChanged();
       emitter.emit('update', getState());
     }
+    emitter.emit('read', id);
     return getState();
   }
 
   function markAllRead() {
     let changed = false;
     for (const item of items) {
+      recordSeen(item);
       if (!item.read) {
         item.read = true;
         changed = true;
       }
     }
+    const nextWatermark = Math.max(readAllBeforeMs, now(), items[0]?.timestampMs || 0);
+    if (nextWatermark !== readAllBeforeMs) {
+      readAllBeforeMs = nextWatermark;
+      changed = true;
+    }
     if (changed) {
-      schedulePersist();
+      persistDirty = true;
+      flushPersist();
       emitStatusIfChanged();
       emitter.emit('update', getState());
     }
+    emitter.emit('read-all');
     return getState();
   }
 
@@ -529,5 +627,7 @@ module.exports = {
   FAST_POLL_MS,
   FALLBACK_POLL_MS,
   FULL_RECONCILE_MS,
+  MAX_SEEN_IDS,
+  MAX_POPUP_AGE_MS,
   createNewsService
 };

@@ -261,12 +261,14 @@
       return;
     }
     bubbleTimer = setTimeout(() => {
-      if (activeBubbleMode === 'news' && newsQueue.length > 1) {
-        newsQueue.shift();
-        showCurrentNewsBubble();
-        return;
+      if (activeBubbleMode === 'news') {
+        const expired = newsQueue.shift();
+        if (expired?.item?.id) API.markNewsRead(expired.item.id).catch(() => {});
+        if (newsQueue.length) {
+          showCurrentNewsBubble();
+          return;
+        }
       }
-      if (activeBubbleMode === 'news') newsQueue.shift();
       hideBubble();
       if (newsQueue.length) showCurrentNewsBubble();
     }, ms);
@@ -1135,6 +1137,29 @@
     if (entry.forceReplay || isUrgent || activeBubbleMode !== 'finance') {
       if (bubble.hidden || activeBubbleMode !== 'news' || newsQueue[0]?.item?.id !== prevFrontId || entry.forceReplay) {
         showCurrentNewsBubble();
+      } else {
+        syncNewsQueueIndicators();
+      }
+    }
+  });
+
+  API.onNewsCleared?.(() => {
+    newsQueue.length = 0;
+    if (activeBubbleMode === 'news') hideBubble();
+  });
+
+  API.onNewsRead?.(payload => {
+    const id = payload?.id;
+    if (!id || !newsQueue.length) return;
+    const wasFront = newsQueue[0]?.item?.id === id;
+    const nextQueue = newsQueue.filter(q => q.item?.id !== id);
+    if (nextQueue.length === newsQueue.length) return;
+    newsQueue.length = 0;
+    newsQueue.push(...nextQueue);
+    if (activeBubbleMode === 'news') {
+      if (wasFront) {
+        if (newsQueue.length) showCurrentNewsBubble();
+        else hideBubble();
       } else {
         syncNewsQueueIndicators();
       }

@@ -419,6 +419,14 @@ app.whenReady().then(async () => {
       petManager.send('news:push', entry);
     }
   });
+
+  newsService.on('read-all', () => {
+    petManager.send('news:cleared');
+  });
+
+  newsService.on('read', id => {
+    petManager.send('news:read', { id });
+  });
   newsService.on('update', state => homeManager.send('news:update', state));
   newsService.on('status', status => {
     homeManager.send('news:status', status);

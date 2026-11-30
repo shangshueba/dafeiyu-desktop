@@ -31,6 +31,7 @@ test('news-service: pollFast sends If-None-Match ETag, skips 304 without redunda
   const service = createNewsService({
     historyStore,
     persistDebounceMs: 0,
+    now: () => Date.parse('2026-11-29T00:01:00.000Z'),
     getSettings: () => ({
       newsEnabled: true,
       newsChannels: ['main', 'cz'],
@@ -202,4 +203,193 @@ test('news-service: syncNow covers all subscribed channels without capping at 6'
   assert.equal(fetchedUrls.length, 8);
   assert.ok(fetchedUrls.some(u => u.includes('channel=tier3')));
   assert.ok(fetchedUrls.some(u => u.includes('channel=cz')));
+});
+
+test('news-service: filters out unsubscribed channels and never replays seen evicted items across restarts', async t => {
+  let persisted = { items: [], seenIds: [], readAllBeforeMs: 0 };
+  const baseNow = Date.parse('2026-11-30T12:00:00.000Z');
+  const historyStore = {
+    read: () => persisted,
+    write: payload => {
+      persisted = structuredClone(payload);
+    }
+  };
+
+  const service1 = createNewsService({
+    historyStore,
+    persistDebounceMs: 0,
+    now: () => baseNow,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance', 'cz'] })
+  });
+  const pushes1 = [];
+  service1.on('push', e => pushes1.push(e.item.id));
+
+  // Unsubscribed channels like elon/pricechange should be completely ignored.
+  const bulk = [];
+  for (let i = 0; i < 210; i++) {
+    bulk.push({
+      no: 50000 + i,
+      time: new Date(baseNow - (i + 1) * 1000).toISOString(),
+      channels: ['elon', 'pricechange'],
+      source: 'Elon',
+      zh: `未订阅消息 ${i}`
+    });
+  }
+  bulk.push({
+    no: 60001,
+    time: new Date(baseNow - 30000).toISOString(),
+    channels: ['binance'],
+    source: 'Binance EN',
+    zh: '币安重要公告'
+  });
+  service1.ingestItems(bulk, { silent: false });
+  assert.deepEqual(pushes1, ['eqn:60001']);
+  assert.equal(service1.getState().items.length, 1);
+
+  // Fill subscribed items past MAX_HISTORY (200) to evict eqn:60001 from items while keeping its ID in seenIds.
+  const overflow = [];
+  for (let i = 0; i < 205; i++) {
+    overflow.push({
+      no: 70000 + i,
+      time: new Date(baseNow + (i + 1) * 100).toISOString(),
+      channels: ['main'],
+      source: 'EQN',
+      zh: `主频道新消息 ${i}`
+    });
+  }
+  service1.ingestItems(overflow, { silent: true });
+  assert.equal(service1.getState().items.length, 200);
+  assert.equal(service1.getState().items.some(x => x.id === 'eqn:60001'), false);
+  service1.stop();
+
+  // Recreate service after restart and ingest evicted eqn:60001 again: must NOT push!
+  const service2 = createNewsService({
+    historyStore,
+    persistDebounceMs: 0,
+    now: () => baseNow + 60000,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance', 'cz'] })
+  });
+  t.after(() => service2.stop());
+  const pushes2 = [];
+  service2.on('push', e => pushes2.push(e.item.id));
+  service2.ingestItems([
+    {
+      no: 60001,
+      time: new Date(baseNow - 30000).toISOString(),
+      channels: ['binance'],
+      source: 'Binance EN',
+      zh: '币安重要公告'
+    }
+  ], { silent: false });
+  assert.deepEqual(pushes2, []);
+});
+
+test('news-service: markAllRead persists watermark and suppresses historical items even when unseen', async t => {
+  let clock = Date.parse('2026-11-30T12:00:00.000Z');
+  let persisted = { items: [], seenIds: [], readAllBeforeMs: 0 };
+  const historyStore = {
+    read: () => persisted,
+    write: payload => {
+      persisted = structuredClone(payload);
+    }
+  };
+
+  const service1 = createNewsService({
+    historyStore,
+    persistDebounceMs: 5000,
+    now: () => clock,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance'] })
+  });
+  let readAllEvents = 0;
+  service1.on('read-all', () => { readAllEvents++; });
+
+  service1.ingestItems([
+    { no: 80001, time: new Date(clock - 10000).toISOString(), channels: ['binance'], source: 'Binance', zh: '旧快讯 1' }
+  ], { silent: false });
+  assert.equal(service1.getStatus().unreadCount, 1);
+
+  service1.markAllRead();
+  assert.equal(readAllEvents, 1);
+  assert.equal(persisted.readAllBeforeMs, clock);
+  assert.equal(service1.getStatus().unreadCount, 0);
+  service1.stop();
+
+  // After restart, an unseen item from before markAllRead (even within 15m window) must stay read and silent.
+  clock += 60000;
+  const service2 = createNewsService({
+    historyStore,
+    persistDebounceMs: 0,
+    now: () => clock,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance'] })
+  });
+  t.after(() => service2.stop());
+  const pushes2 = [];
+  service2.on('push', e => pushes2.push(e.item.id));
+
+  service2.ingestItems([
+    { no: 80002, time: new Date(clock - 120000).toISOString(), channels: ['binance'], source: 'Binance', zh: '更早未拉到的旧快讯' },
+    { no: 80003, time: new Date(clock - 5000).toISOString(), channels: ['binance'], source: 'Binance', zh: '真正的最新快讯' }
+  ], { silent: false });
+
+  assert.deepEqual(pushes2, ['eqn:80003']);
+  assert.equal(service2.getState().items.find(i => i.id === 'eqn:80002')?.read, true);
+  assert.equal(service2.getState().items.find(i => i.id === 'eqn:80003')?.read, false);
+});
+
+test('news-service: unseen items older than maxPopupAgeMs are stored silently without popup', async t => {
+  const clock = Date.parse('2026-11-30T20:30:00.000Z');
+  const service = createNewsService({
+    historyStore: { read: () => ({ items: [] }), write: () => {} },
+    now: () => clock,
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance'] })
+  });
+  t.after(() => service.stop());
+
+  const pushes = [];
+  service.on('push', e => pushes.push(e.item.id));
+
+  service.ingestItems([
+    { no: 90001, time: '2026-11-30T14:00:00.000Z', channels: ['binance'], source: 'Binance EN', zh: 'SAFU更新：调整基金持仓' },
+    { no: 90002, time: '2026-11-30T20:28:00.000Z', channels: ['binance'], source: 'Binance EN', zh: '刚刚的公告' }
+  ], { silent: false });
+
+  assert.deepEqual(pushes, ['eqn:90002']);
+  assert.equal(service.getState().items.find(i => i.id === 'eqn:90001')?.read, true);
+  assert.equal(service.getState().items.find(i => i.id === 'eqn:90002')?.read, false);
+});
+
+test('news-service: refreshConfig does not trigger non-silent replay when non-channel settings change', async t => {
+  let lang = 'zh';
+  let fetches = 0;
+  const service = createNewsService({
+    historyStore: { read: () => ({ items: [] }), write: () => {} },
+    offlineMode: false,
+    now: () => Date.parse('2026-11-30T20:30:00.000Z'),
+    getSettings: () => ({ newsEnabled: true, newsChannels: ['main', 'binance'], language: lang }),
+    fetcher: async () => {
+      fetches++;
+      return {
+        ok: true,
+        status: 200,
+        headers: createHeaders({}),
+        json: async () => ({
+          items: [{ no: 91001, time: '2026-11-30T20:29:00.000Z', channels: ['binance'], source: 'Binance', zh: '同步新闻' }]
+        })
+      };
+    }
+  });
+  t.after(() => service.stop());
+
+  const pushes = [];
+  service.on('push', e => pushes.push(e.item.id));
+  service.start();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(pushes.length, 0); // start() sync is silent
+  const fetchesAfterStart = fetches;
+
+  lang = 'en';
+  service.refreshConfig();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(fetches, fetchesAfterStart);
+  assert.equal(pushes.length, 0);
 });
