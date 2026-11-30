@@ -6,8 +6,8 @@ module.exports = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin' || process.platform !== 'darwin') {
     return;
   }
-  if (process.env.CSC_LINK) {
-    console.log('[afterPack] Real signing identity detected via CSC_LINK; skipping ad-hoc sign.');
+  if (process.env.CSC_LINK || process.env.CSC_KEYCHAIN || process.env.CSC_NAME) {
+    console.log('[afterPack] Real signing identity detected; skipping ad-hoc sign.');
     return;
   }
   const appName = `${context.packager.appInfo.productFilename}.app`;
