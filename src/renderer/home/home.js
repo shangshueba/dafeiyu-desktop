@@ -1354,7 +1354,7 @@
   $('update-close').addEventListener('click', () => updateDialog.close());
   $('update-release-link').addEventListener('click', e => {
     e.preventDefault();
-    API.openExternal('https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest');
+    API.openExternal('https://github.com/shangshueba/dafeiyu-desktop/releases/latest');
   });
 
   $('check-updates').addEventListener('click', async () => {

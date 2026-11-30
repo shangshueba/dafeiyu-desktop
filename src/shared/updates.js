@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const REPOSITORY = 'fh199601-oss/dafeiyu-desktop';
+  const REPOSITORY = 'shangshueba/dafeiyu-desktop';
   const BASE = 'https://github.com/' + REPOSITORY;
   const RELEASES = BASE + '/releases/latest';
   const API = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest';

@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const updates = require('../src/shared/updates');
 
 function makeRelease(tag, names, overrides = {}) {
-  const base = 'https://github.com/fh199601-oss/dafeiyu-desktop';
+  const base = 'https://github.com/shangshueba/dafeiyu-desktop';
   return {
     tag_name: tag,
     html_url: `${base}/releases/tag/${tag}`,
@@ -22,7 +22,7 @@ function makeRelease(tag, names, overrides = {}) {
 }
 
 test('updates: points to open-source desktop repository and resolves Win/Mac assets', () => {
-  assert.equal(updates.REPOSITORY, 'fh199601-oss/dafeiyu-desktop');
+  assert.equal(updates.REPOSITORY, 'shangshueba/dafeiyu-desktop');
 
   const parsed = updates.release(makeRelease('v1.0.0', [
     'dafeiyu-1.0.0-mac-arm64.dmg',
@@ -56,6 +56,6 @@ test('updates: falls back to macOS zip when dmg is absent and rejects drafts or 
   assert.throws(() => updates.release(makeRelease('v1.0.0', [], { draft: true })));
   assert.throws(() => updates.release(makeRelease('v1.0.0', [], { prerelease: true })));
   assert.throws(() => updates.release(makeRelease('v1.0.0', [], {
-    html_url: 'https://evil.example.com/fh199601-oss/dafeiyu-desktop/releases/tag/v1.0.0'
+    html_url: 'https://evil.example.com/shangshueba/dafeiyu-desktop/releases/tag/v1.0.0'
   })));
 });

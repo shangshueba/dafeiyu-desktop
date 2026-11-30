@@ -2,12 +2,12 @@
 
 > 跨平台透明桌面陪伴宠 · 6 套高精内置皮肤 · 方程式新闻实时快讯 · 币安行情哨兵 · 剪贴板 CA 速查 · GMGN / 币安只读小账本（支持 macOS & Windows）
 
-[![Release](https://img.shields.io/github/v/release/fh199601-oss/dafeiyu-desktop?label=Release)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-blue)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest)
+[![Release](https://img.shields.io/github/v/release/shangshueba/dafeiyu-desktop?label=Release)](https://github.com/shangshueba/dafeiyu-desktop/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-blue)](https://github.com/shangshueba/dafeiyu-desktop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Author X](https://img.shields.io/badge/Author-%40shangshuss-black)](https://x.com/shangshuss)
 
-[下载最新正式版 (Win / Mac)](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) · [作者的 X (@shangshuss)](https://x.com/shangshuss) · [旧版浏览器插件仓库](https://github.com/fh199601-oss/dafeiyu)
+[下载最新正式版 (Win / Mac)](https://github.com/shangshueba/dafeiyu-desktop/releases/latest) · [作者的 X (@shangshuss)](https://x.com/shangshuss) · [旧版浏览器插件仓库](https://github.com/shangshueba/dafeiyu)
 
 ![大肥鱼桌面版 v1.0.0 宣传总图](promo/dafeiyu-v1.0-promo-poster.png)
 
@@ -49,7 +49,7 @@
 
 ## 下载与安装（Windows / macOS）
 
-普通用户请直接前往 [GitHub Releases 最新版](https://github.com/fh199601-oss/dafeiyu-desktop/releases/latest) 下载对应系统的安装包（**请勿使用源码页的 Download ZIP，该压缩包不含已构建的可执行文件**）：
+普通用户请直接前往 [GitHub Releases 最新版](https://github.com/shangshueba/dafeiyu-desktop/releases/latest) 下载对应系统的安装包（**请勿使用源码页的 Download ZIP，该压缩包不含已构建的可执行文件**）：
 
 | 系统 / 架构 | 推荐安装包 | 说明 |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ Get-FileHash .\dafeiyu-1.0.0-win-setup.exe -Algorithm SHA256
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/fh199601-oss/dafeiyu-desktop.git
+git clone https://github.com/shangshueba/dafeiyu-desktop.git
 cd dafeiyu-desktop
 
 # 2. 安装依赖
@@ -138,6 +138,6 @@ npm run dist:win
 
 ## 相关项目与开源协议
 
-- 旧版浏览器陪伴扩展归档仓库：[fh199601-oss/dafeiyu](https://github.com/fh199601-oss/dafeiyu)
+- 旧版浏览器陪伴扩展归档仓库：[shangshueba/dafeiyu](https://github.com/shangshueba/dafeiyu)
 - 本项目基于 [MIT License](LICENSE) 开源。
 - 作者：恶霸（X: [@shangshuss](https://x.com/shangshuss)）
