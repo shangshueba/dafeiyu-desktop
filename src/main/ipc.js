@@ -2,6 +2,7 @@
 const { ipcMain, dialog, shell, clipboard, screen } = require('electron');
 const core = require('../shared/core');
 const alertsCore = require('../shared/alerts-core');
+const smartMoneyCore = require('../shared/smart-money-core');
 const { detectActiveContext } = require('./context-detector');
 const { isAllowedExternalUrl } = require('./home-window');
 
@@ -17,6 +18,7 @@ function registerIpc({
   newsService,
   priceService,
   caService,
+  smartMoneyService,
   skinService,
   updatesService,
   encryptionStatus,
@@ -42,6 +44,7 @@ function registerIpc({
       activeSkin: skinService.get(settings.skinId),
       news: newsService.getState(),
       price: priceService.getState(),
+      smartMoney: smartMoneyService?.getState?.() || { status: {}, events: [] },
       caHistory: caService.getHistory(),
       petLayout: petManager.getLayout?.() || { petY: null },
       appInfo: {
@@ -60,6 +63,7 @@ function registerIpc({
     if (!fromDrag) {
       newsService.refreshConfig();
       priceService.refreshConfig();
+      smartMoneyService?.refreshConfig?.();
       syncTrayAndShortcuts?.();
     }
     broadcastState();
@@ -243,6 +247,58 @@ function registerIpc({
   ipcMain.handle('price:demo-alert', (_event, direction) => {
     const sample = priceService.triggerSampleAlert(direction);
     return { ok: true, alert: sample };
+  });
+
+  // Smart Money IPC
+  ipcMain.handle('smart-money:add-wallet', (_event, rawWallet) => {
+    const wallet = smartMoneyCore.sanitizeWallet(rawWallet);
+    if (!wallet) {
+      throw new Error('地址或公链格式无效，请检查 EVM (0x...) / Solana 地址');
+    }
+    const s = getSettings();
+    const current = s.smartMoneyWallets || [];
+    if (current.some(w => w.chain === wallet.chain && w.address === wallet.address)) {
+      throw new Error('该链上的此钱包地址已在监控名单中');
+    }
+    if (current.length >= 40) {
+      throw new Error('最多支持监控 40 个聪明钱地址');
+    }
+    return applySettingsPatch({ smartMoneyWallets: [wallet, ...current] });
+  });
+
+  ipcMain.handle('smart-money:update-wallet', (_event, payload) => {
+    const id = String(payload?.id || '').trim();
+    if (!id) throw new Error('未找到目标钱包');
+    const s = getSettings();
+    let found = false;
+    const next = (s.smartMoneyWallets || []).map(w => {
+      if (w.id !== id) return w;
+      found = true;
+      return smartMoneyCore.sanitizeWallet({
+        ...w,
+        ...(payload.label !== undefined ? { label: payload.label } : {}),
+        ...(payload.color !== undefined ? { color: payload.color } : {}),
+        ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {})
+      }) || w;
+    });
+    if (!found) throw new Error('未找到目标钱包');
+    return applySettingsPatch({ smartMoneyWallets: next });
+  });
+
+  ipcMain.handle('smart-money:delete-wallet', (_event, id) => {
+    const s = getSettings();
+    const next = (s.smartMoneyWallets || []).filter(w => w.id !== id);
+    return applySettingsPatch({ smartMoneyWallets: next });
+  });
+
+  ipcMain.handle('smart-money:clear-events', () => {
+    const smartMoney = smartMoneyService?.clearEvents?.() || { status: {}, events: [] };
+    return { ok: true, smartMoney };
+  });
+
+  ipcMain.handle('smart-money:demo-event', (_event, side) => {
+    const event = smartMoneyService?.emitSampleEvent?.(side);
+    return { ok: true, event };
   });
 
   // CA Lookup IPC

@@ -4,6 +4,7 @@
 
   const Alerts = root.DafeiyuAlerts || (typeof require === 'function' ? require('./alerts-core.js') : null);
   const News = root.DafeiyuNews || (typeof require === 'function' ? require('./news-core.js') : null);
+  const SmartMoney = root.DafeiyuSmartMoney || (typeof require === 'function' ? require('./smart-money-core.js') : null);
 
   const UI_THEMES = Object.freeze(['obsidian', 'whale', 'emerald', 'amber', 'crimson']);
 
@@ -22,6 +23,7 @@
     tweetSound: 'radar',
     newsSound: 'chime',
     alertSound: 'coin',
+    smartMoneySound: 'siren',
     interactionSound: true,
     reducedMotion: false,
     collapsed: false,
@@ -47,6 +49,9 @@
     caAutoClipboard: false,
     priceWatchSymbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
     priceAlertRules: [],
+    smartMoneyEnabled: true,
+    smartMoneyDnd: false,
+    smartMoneyWallets: [],
     shortcutsEnabled: true,
     shortcutCaLookup: 'CommandOrControl+Shift+X',
     shortcutBinance: '',
@@ -153,13 +158,15 @@
       newsHighlightKeywords: [...DEFAULTS.newsHighlightKeywords],
       newsBlockKeywords: [...DEFAULTS.newsBlockKeywords],
       priceWatchSymbols: [...DEFAULTS.priceWatchSymbols],
-      priceAlertRules: []
+      priceAlertRules: [],
+      smartMoneyWallets: []
     };
 
     for (const key of [
       'enabled', 'sound', 'interactionSound', 'reducedMotion', 'collapsed',
       'alwaysOnTop', 'hideOnFullscreen', 'launchAtLogin',
-      'newsEnabled', 'newsDnd', 'alertsEnabled', 'alertsDnd', 'caAutoClipboard', 'shortcutsEnabled'
+      'newsEnabled', 'newsDnd', 'alertsEnabled', 'alertsDnd', 'caAutoClipboard',
+      'smartMoneyEnabled', 'smartMoneyDnd', 'shortcutsEnabled'
     ]) {
       if (typeof raw[key] === 'boolean') result[key] = raw[key];
     }
@@ -170,7 +177,7 @@
 
     result.uiTheme = UI_THEMES.includes(raw.uiTheme) ? raw.uiTheme : DEFAULTS.uiTheme;
     result.notificationVolume = clamp(Math.round(Number(raw.notificationVolume ?? DEFAULTS.notificationVolume)), 0, 100);
-    for (const key of ['tweetSound', 'newsSound', 'alertSound']) {
+    for (const key of ['tweetSound', 'newsSound', 'alertSound', 'smartMoneySound']) {
       result[key] = SOUND_PRESETS.includes(raw[key]) ? raw[key] : DEFAULTS[key];
     }
 
@@ -208,6 +215,10 @@
         ? Alerts.sanitizeWatchSymbols(raw.priceWatchSymbols)
         : [...DEFAULTS.priceWatchSymbols];
       result.priceAlertRules = Alerts.sanitizeRules(raw.priceAlertRules);
+    }
+
+    if (SmartMoney) {
+      result.smartMoneyWallets = SmartMoney.sanitizeWallets(raw.smartMoneyWallets);
     }
 
     for (const key of ['shortcutCaLookup', 'shortcutBinance', 'shortcutGmgn', 'shortcutTogglePet']) {

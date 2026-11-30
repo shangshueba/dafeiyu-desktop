@@ -40,6 +40,12 @@ contextBridge.exposeInMainWorld('DafeiyuHomeAPI', {
   priceSetSymbols: symbols => ipcRenderer.invoke('price:set-symbols', symbols),
   priceDemoAlert: direction => ipcRenderer.invoke('price:demo-alert', direction),
 
+  smartMoneyAddWallet: wallet => ipcRenderer.invoke('smart-money:add-wallet', wallet),
+  smartMoneyUpdateWallet: payload => ipcRenderer.invoke('smart-money:update-wallet', payload),
+  smartMoneyDeleteWallet: id => ipcRenderer.invoke('smart-money:delete-wallet', id),
+  smartMoneyClearEvents: () => ipcRenderer.invoke('smart-money:clear-events'),
+  smartMoneyDemoEvent: side => ipcRenderer.invoke('smart-money:demo-event', side),
+
   caLookup: input => ipcRenderer.invoke('ca:lookup', input),
   caLookupClipboard: () => ipcRenderer.invoke('ca:lookup-clipboard'),
 
@@ -50,6 +56,7 @@ contextBridge.exposeInMainWorld('DafeiyuHomeAPI', {
   onNewsUpdate: handler => subscribe('news:update', handler),
   onNewsStatus: handler => subscribe('news:status', handler),
   onPriceState: handler => subscribe('price:state', handler),
+  onSmartMoneyState: handler => subscribe('smart-money:state', handler),
   onNavigateTab: handler => subscribe('home:navigate', handler),
   onVisibilityChanged: handler => subscribe('home:visibility', handler)
 });

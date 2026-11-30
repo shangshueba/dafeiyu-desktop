@@ -7,6 +7,7 @@
   const I18n = window.DafeiyuI18n;
   const F = window.TrenchFinance;
   const NewsCore = window.DafeiyuNews;
+  const SmartMoney = window.DafeiyuSmartMoney;
   const MotionUI = window.DafeiyuMotionUI;
   const Sound = window.DafeiyuSound;
 
@@ -74,9 +75,10 @@
   let clickSource = null;
   let audioGeneration = 0;
 
-  // News queue + active mode tracking
+  // News + Smart Money queues & active mode tracking
   const newsQueue = [];
-  let activeBubbleMode = ''; // '' | 'companion' | 'finance' | 'news' | 'alert' | 'ca'
+  const smartMoneyQueue = [];
+  let activeBubbleMode = ''; // '' | 'companion' | 'finance' | 'news' | 'alert' | 'ca' | 'smartmoney'
   let lastInteractive = false;
   let lastHitSig = '';
   let powerPaused = false;
@@ -245,7 +247,7 @@
   }
 
   function resetBubbleClasses() {
-    bubble.classList.remove('finance-bubble', 'rich-bubble', 'news-bubble', 'alert-bubble', 'ca-bubble');
+    bubble.classList.remove('finance-bubble', 'rich-bubble', 'news-bubble', 'alert-bubble', 'ca-bubble', 'smart-money-bubble', 'sm-buy', 'sm-sell');
     bubble.removeAttribute('title');
   }
 
@@ -267,6 +269,13 @@
       return;
     }
     bubbleTimer = setTimeout(() => {
+      if (activeBubbleMode === 'smartmoney') {
+        smartMoneyQueue.shift();
+        if (smartMoneyQueue.length) {
+          showCurrentSmartMoneyBubble();
+          return;
+        }
+      }
       if (activeBubbleMode === 'news') {
         const expired = newsQueue.shift();
         if (expired?.item?.id) API.markNewsRead(expired.item.id).catch(() => {});
@@ -276,7 +285,8 @@
         }
       }
       hideBubble();
-      if (newsQueue.length) showCurrentNewsBubble();
+      if (smartMoneyQueue.length) showCurrentSmartMoneyBubble();
+      else if (newsQueue.length) showCurrentNewsBubble();
     }, ms);
   }
 
@@ -724,6 +734,130 @@
     scheduleBubbleClose(18000);
   }
 
+  function showCurrentSmartMoneyBubble() {
+    if (!smartMoneyQueue.length || !settings.enabled || settings.collapsed) return;
+    stopFinance();
+    clearTimeout(bubbleTimer);
+    resetBubbleClasses();
+    activeBubbleMode = 'smartmoney';
+
+    const evt = smartMoneyQueue[0];
+    const isBuy = evt.side !== 'sell';
+    bubble.classList.add('rich-bubble', 'smart-money-bubble', isBuy ? 'sm-buy' : 'sm-sell');
+
+    const dot = document.createElement('span');
+    dot.className = `live-dot ${isBuy ? '' : 'urgent'}`;
+
+    const chainPill = document.createElement('span');
+    chainPill.className = 'sm-chain-pill';
+    chainPill.textContent = evt.chainName || evt.chain;
+
+    const sidePill = document.createElement('span');
+    sidePill.className = `sm-side-pill ${isBuy ? 'buy' : 'sell'}`;
+    sidePill.textContent = isBuy ? tr('sm.buy') : tr('sm.sell');
+
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = new Date(evt.timestampMs || Date.now()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    bubbleHead.replaceChildren(dot, chainPill, sidePill, timeSpan);
+    if (smartMoneyQueue.length > 1) {
+      const dots = document.createElement('span');
+      dots.className = 'pagination-dots';
+      const maxDots = Math.min(5, smartMoneyQueue.length);
+      for (let i = 0; i < maxDots; i++) {
+        const d = document.createElement('span');
+        d.className = `pagination-dot ${i === 0 ? 'active' : ''}`;
+        dots.append(d);
+      }
+      bubbleHead.append(dots);
+    }
+
+    const headline = document.createElement('p');
+    headline.className = 'sm-headline';
+
+    const nameEl = document.createElement('strong');
+    nameEl.className = 'sm-wallet-name';
+    nameEl.textContent = evt.walletLabel || SmartMoney?.shortAddress?.(evt.walletAddress) || '';
+    nameEl.style.color = SmartMoney?.sanitizeColor ? SmartMoney.sanitizeColor(evt.walletColor) : (evt.walletColor || '#e11d48');
+
+    const verbEl = document.createElement('span');
+    verbEl.textContent = ` ${isBuy ? tr('sm.actionBuy') : tr('sm.actionSell')} `;
+
+    const symEl = document.createElement('strong');
+    symEl.className = 'sm-token-symbol';
+    symEl.textContent = evt.tokenSymbol || SmartMoney?.shortAddress?.(evt.tokenAddress) || '';
+
+    headline.append(nameEl, verbEl, symEl);
+    if (evt.tokenName && evt.tokenName !== evt.tokenSymbol) {
+      const fullEl = document.createElement('small');
+      fullEl.className = 'sm-token-full';
+      fullEl.textContent = ` · ${evt.tokenName}`;
+      headline.append(fullEl);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'ca-grid';
+    const tradeVal = evt.quoteAmountText
+      ? `${evt.quoteAmountText} ${evt.quoteSymbol}`
+      : `${evt.tokenAmountText || ''} ${evt.tokenSymbol || ''}`.trim() || '-';
+    const tokenStatLabel = evt.marketCapText ? tr('ca.statFdv') : tr('sm.statToken');
+    const tokenStatVal = evt.marketCapText
+      ? (evt.priceText ? `${evt.marketCapText} · ${evt.priceText}` : evt.marketCapText)
+      : (`${evt.tokenAmountText || ''} ${evt.tokenSymbol || ''}`.trim() || (SmartMoney?.shortAddress?.(evt.tokenAddress) || '-'));
+
+    for (const [label, value] of [
+      [tr('sm.statTrade'), tradeVal],
+      [tokenStatLabel, tokenStatVal]
+    ]) {
+      const box = document.createElement('div');
+      box.className = 'ca-metric';
+      const lbl = document.createElement('span');
+      lbl.textContent = label;
+      const val = document.createElement('strong');
+      val.textContent = value;
+      box.append(lbl, val);
+      grid.append(box);
+    }
+
+    bubbleBody.replaceChildren(headline, grid);
+
+    bubbleActions.replaceChildren();
+    const gmgnBtn = document.createElement('button');
+    gmgnBtn.className = 'primary-pill';
+    gmgnBtn.textContent = tr('sm.openGmgn');
+    gmgnBtn.addEventListener('click', () => API.openExternal(evt.gmgnUrl));
+    bubbleActions.append(gmgnBtn);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.textContent = tr('ca.copy');
+    MotionUI.bindCopyMorph(copyBtn, () => evt.tokenAddress, text => API.writeClipboard(text), {
+      getCopiedText: () => tr('ca.copied')
+    });
+    bubbleActions.append(copyBtn);
+
+    if (evt.explorerUrl) {
+      const txBtn = document.createElement('button');
+      txBtn.textContent = 'Tx ↗';
+      txBtn.addEventListener('click', () => API.openExternal(evt.explorerUrl));
+      bubbleActions.append(txBtn);
+    }
+
+    if (smartMoneyQueue.length > 1) {
+      const nextBtn = document.createElement('button');
+      nextBtn.textContent = tr('pet.newsNext', { n: smartMoneyQueue.length });
+      nextBtn.addEventListener('click', () => {
+        smartMoneyQueue.shift();
+        showCurrentSmartMoneyBubble();
+      });
+      bubbleActions.append(nextBtn);
+    }
+
+    bubbleActions.hidden = false;
+    bubble.hidden = false;
+    placeOverlays();
+    scheduleBubbleClose(18000);
+  }
+
   async function ensureClickBuffer() {
     const url = activeSkin?.clickSoundUrl || '';
     if (!url) return null;
@@ -892,6 +1026,13 @@
   });
 
   bubbleClose.addEventListener('click', () => {
+    if (activeBubbleMode === 'smartmoney' && smartMoneyQueue.length) {
+      smartMoneyQueue.shift();
+      if (smartMoneyQueue.length) {
+        showCurrentSmartMoneyBubble();
+        return;
+      }
+    }
     if (activeBubbleMode === 'news' && newsQueue.length) {
       const cur = newsQueue.shift();
       API.markNewsRead(cur.item.id).catch(() => {});
@@ -1173,6 +1314,17 @@
     play(alert.petAction || 'alert', { silent: true, skipSound: true });
     playNotificationSound(settings.alertSound);
     showPriceAlertBubble(alert);
+  });
+
+  API.onSmartMoneyEvent?.(evt => {
+    if (!evt || !settings.enabled || settings.collapsed) return;
+    if (!smartMoneyQueue.some(q => q.id === evt.id)) {
+      smartMoneyQueue.unshift(evt);
+      if (smartMoneyQueue.length > 10) smartMoneyQueue.length = 10;
+    }
+    play(evt.side === 'buy' ? 'buy' : 'alert', { silent: true, skipSound: true });
+    playNotificationSound(settings.smartMoneySound);
+    showCurrentSmartMoneyBubble();
   });
 
   API.onCaResult(payload => {

@@ -17,6 +17,9 @@ test('core: sanitizes settings with safe bounds and defaults', () => {
   assert.equal(defaults.tweetSound, 'radar');
   assert.equal(defaults.newsSound, 'chime');
   assert.equal(defaults.alertSound, 'coin');
+  assert.equal(defaults.smartMoneySound, 'siren');
+  assert.equal(defaults.smartMoneyEnabled, true);
+  assert.deepEqual(defaults.smartMoneyWallets, []);
 
   const s = core.sanitizeSettings({
     size: 999,

@@ -8,6 +8,7 @@
   const F = window.TrenchFinance;
   const NewsCore = window.DafeiyuNews;
   const AlertsCore = window.DafeiyuAlerts;
+  const SmartMoney = window.DafeiyuSmartMoney;
   const MotionUI = window.DafeiyuMotionUI;
   const Sound = window.DafeiyuSound;
   const TWEET_AVATARS = {
@@ -24,6 +25,7 @@
   let activeSkin = state.activeSkin;
   let newsState = state.news || { status: {}, items: [] };
   let priceState = state.price || { status: {}, tickers: [], triggers: [] };
+  let smartMoneyState = state.smartMoney || { status: {}, events: [] };
   let caHistory = state.caHistory || [];
   let caLastResult = null;
 
@@ -31,6 +33,8 @@
   let currentAction = 'idle';
   let currentAccount = 'gmgn';
   let currentNewsFilter = 'all';
+  let currentSmFilter = 'all';
+  let smEditingWalletId = '';
   let currentRuleType = 'target';
   let toastTimer = 0;
   let lastTickerPrices = new Map();
@@ -96,6 +100,7 @@
   const navPill = MotionUI.bindSlidingPill($('sidebar-nav'), '.nav-item', { activeSelector: '.active', magnify: true });
   const langPill = MotionUI.bindSlidingPill($('lang-switch'), 'button', { activeSelector: '.active' });
   const newsFilterPill = MotionUI.bindSlidingPill($('news-filter-tabs'), 'button', { activeSelector: '.active' });
+  const smFilterPill = MotionUI.bindSlidingPill($('sm-filter-tabs'), 'button', { activeSelector: '.active' });
   const ruleTypePill = MotionUI.bindSlidingPill($('rule-type-tabs'), 'button', { activeSelector: '.active' });
   const accountPill = MotionUI.bindSlidingPill($('account-tabs'), 'button', { activeSelector: '[aria-selected="true"]' });
   const posPill = MotionUI.bindSlidingPill($('position-buttons'), 'button', { activeSelector: '.active' });
@@ -253,7 +258,7 @@
       else if (tab.startsWith('gmgn')) switchAccount('gmgn');
       tab = aliases[tab];
     }
-    const valid = ['room', 'news', 'alerts', 'finance', 'skins', 'settings'];
+    const valid = ['room', 'news', 'alerts', 'smartmoney', 'finance', 'skins', 'settings'];
     if (!valid.includes(tab)) tab = 'room';
     currentTab = tab;
 
@@ -271,6 +276,8 @@
     syncRigActivity();
     if (tab === 'alerts') {
       renderPriceState();
+    } else if (tab === 'smartmoney') {
+      renderSmartMoney();
     }
 
     requestAnimationFrame(() => {
@@ -278,6 +285,7 @@
       langPill.update();
       if (tab === 'news') newsFilterPill.update();
       if (tab === 'alerts') ruleTypePill.update();
+      if (tab === 'smartmoney') smFilterPill.update();
       if (tab === 'finance') accountPill.update();
       if (tab === 'settings') posPill.update();
     });
@@ -379,6 +387,7 @@
     blockTagInput.setTags(settings.newsBlockKeywords);
     renderChannels();
     renderAlertRules();
+    renderSmartMoney();
     renderSkins();
     renderActionGallery();
     renderGmgn();
@@ -392,6 +401,7 @@
       langPill.update();
       if (currentTab === 'news') newsFilterPill.update();
       if (currentTab === 'alerts') ruleTypePill.update();
+      if (currentTab === 'smartmoney') smFilterPill.update();
       if (currentTab === 'finance') accountPill.update();
       if (currentTab === 'settings') posPill.update();
     });
@@ -912,6 +922,345 @@
       .catch(err => toast(err.message, true));
   });
 
+  // Smart Money Tracker
+  function syncSmColorUi(color) {
+    const clean = SmartMoney?.sanitizeColor ? SmartMoney.sanitizeColor(color) : '#e11d48';
+    if ($('sm-color-input')) $('sm-color-input').value = clean;
+    if ($('sm-color-preview')) {
+      $('sm-color-preview').style.color = clean;
+      const typed = ($('sm-label-input')?.value || '').trim();
+      $('sm-color-preview').textContent = typed || tr('sm.colorPreviewSample');
+    }
+    $('sm-color-swatches')?.querySelectorAll('.sm-color-swatch').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.color?.toLowerCase() === clean.toLowerCase());
+    });
+  }
+
+  function initSmColorSwatches() {
+    const wrap = $('sm-color-swatches');
+    if (!wrap || wrap.children.length) return;
+    const colors = SmartMoney?.PRESET_COLORS || ['#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#181c24'];
+    for (const hex of colors) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sm-color-swatch';
+      btn.dataset.color = hex;
+      btn.style.background = hex;
+      btn.setAttribute('aria-label', hex);
+      btn.addEventListener('click', () => syncSmColorUi(hex));
+      wrap.append(btn);
+    }
+    syncSmColorUi(colors[0]);
+  }
+  initSmColorSwatches();
+
+  $('sm-color-input')?.addEventListener('input', e => syncSmColorUi(e.target.value));
+  $('sm-label-input')?.addEventListener('input', () => syncSmColorUi($('sm-color-input')?.value));
+  $('sm-address-input')?.addEventListener('input', e => {
+    const val = (e.target.value || '').trim();
+    if (!val || !SmartMoney) return;
+    if (SmartMoney.isValidAddress('sol', val)) {
+      $('sm-chain-select').value = 'sol';
+    } else if (/^0x[0-9a-fA-F]{40}$/.test(val) && $('sm-chain-select').value === 'sol') {
+      $('sm-chain-select').value = 'bsc';
+    }
+  });
+
+  function renderSmartMoneyStatus() {
+    const st = smartMoneyState.status || {};
+    const pill = $('sm-status-pill');
+    if (!pill) return;
+    const wallets = settings.smartMoneyWallets || [];
+    const activeWallets = wallets.filter(w => w.enabled);
+    let label = tr('sm.ws.disconnected');
+    let cls = '';
+    if (!settings.smartMoneyEnabled) {
+      label = tr('sm.ws.off');
+    } else if (!activeWallets.length) {
+      label = tr('sm.ws.idle');
+    } else if (st.wsStatus === 'connected') {
+      label = tr('sm.ws.connected', { n: st.connectedChains || (st.activeChains || []).length || 1 });
+      cls = 'connected';
+    } else if (st.wsStatus === 'connecting') {
+      label = tr('sm.ws.connecting');
+    } else if (st.wsStatus === 'error') {
+      label = tr('sm.ws.error');
+      cls = 'error';
+    }
+    pill.className = `ws-status-pill ${cls}`;
+    pill.querySelector('span').textContent = label;
+    if ($('sm-wallets-count')) $('sm-wallets-count').textContent = String(wallets.length);
+  }
+
+  function renderSmartMoneyWallets() {
+    const list = $('sm-wallets-list');
+    if (!list) return;
+    list.replaceChildren();
+    const wallets = settings.smartMoneyWallets || [];
+    if (!wallets.length) {
+      const empty = document.createElement('p');
+      empty.className = 'microcopy';
+      empty.textContent = tr('sm.walletsEmpty');
+      list.append(empty);
+      return;
+    }
+
+    for (const wallet of wallets) {
+      const row = document.createElement('div');
+      row.className = 'sm-wallet-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'sm-wallet-meta';
+      const titleRow = document.createElement('div');
+      titleRow.className = 'sm-wallet-title';
+
+      const chainTag = document.createElement('span');
+      chainTag.className = 'sm-chain-tag';
+      chainTag.textContent = SmartMoney?.CHAINS?.[wallet.chain]?.name || wallet.chain.toUpperCase();
+
+      const nameEl = document.createElement('strong');
+      nameEl.className = 'sm-wallet-name';
+      nameEl.textContent = wallet.label;
+      nameEl.style.color = wallet.color;
+
+      titleRow.append(chainTag, nameEl);
+
+      const addrEl = document.createElement('code');
+      addrEl.className = 'sm-wallet-addr';
+      addrEl.textContent = SmartMoney?.shortAddress ? SmartMoney.shortAddress(wallet.address) : wallet.address;
+      addrEl.title = wallet.address;
+
+      meta.append(titleRow, addrEl);
+
+      if (smEditingWalletId === wallet.id) {
+        const editBox = document.createElement('div');
+        editBox.className = 'sm-inline-edit';
+        const labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.maxLength = 24;
+        labelInput.value = wallet.label;
+        const colorInput = document.createElement('input');
+        colorInput.type = 'color';
+        colorInput.className = 'sm-color-input';
+        colorInput.value = wallet.color;
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'primary';
+        saveBtn.style.padding = '5px 10px';
+        saveBtn.style.fontSize = '11.5px';
+        saveBtn.textContent = tr('sm.saveBtn');
+        saveBtn.addEventListener('click', () => {
+          API.smartMoneyUpdateWallet({
+            id: wallet.id,
+            label: labelInput.value,
+            color: colorInput.value
+          }).then(res => {
+            smEditingWalletId = '';
+            applyStatePayload(res);
+            toast(tr('sm.updatedToast'));
+          }).catch(err => toast(err.message, true));
+        });
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'ghost-btn';
+        cancelBtn.textContent = tr('sm.cancelBtn');
+        cancelBtn.addEventListener('click', () => {
+          smEditingWalletId = '';
+          renderSmartMoneyWallets();
+        });
+        editBox.append(labelInput, colorInput, saveBtn, cancelBtn);
+        meta.append(editBox);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'rule-row-actions';
+
+      const colorPicker = document.createElement('input');
+      colorPicker.type = 'color';
+      colorPicker.className = 'sm-color-input';
+      colorPicker.value = wallet.color;
+      colorPicker.title = tr('sm.colorLabel');
+      colorPicker.addEventListener('change', () => {
+        API.smartMoneyUpdateWallet({ id: wallet.id, color: colorPicker.value })
+          .then(res => { applyStatePayload(res); toast(tr('sm.updatedToast')); })
+          .catch(err => toast(err.message, true));
+      });
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'ghost-btn';
+      editBtn.textContent = tr('sm.editBtn');
+      editBtn.addEventListener('click', () => {
+        smEditingWalletId = smEditingWalletId === wallet.id ? '' : wallet.id;
+        renderSmartMoneyWallets();
+      });
+
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.setAttribute('role', 'switch');
+      toggle.checked = Boolean(wallet.enabled);
+      toggle.addEventListener('change', () => {
+        API.smartMoneyUpdateWallet({ id: wallet.id, enabled: toggle.checked })
+          .then(applyStatePayload)
+          .catch(err => toast(err.message, true));
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ghost-btn';
+      delBtn.textContent = tr('alerts.ruleDelete');
+      delBtn.addEventListener('click', () => {
+        API.smartMoneyDeleteWallet(wallet.id)
+          .then(res => { applyStatePayload(res); toast(tr('sm.deletedToast')); })
+          .catch(err => toast(err.message, true));
+      });
+
+      actions.append(colorPicker, editBtn, toggle, delBtn);
+      row.append(meta, actions);
+      list.append(row);
+    }
+  }
+
+  function renderSmartMoneyEvents() {
+    const list = $('sm-events-list');
+    if (!list) return;
+    list.replaceChildren();
+    const items = (smartMoneyState.events || []).filter(evt => currentSmFilter === 'all' || evt.side === currentSmFilter);
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'microcopy';
+      empty.textContent = tr('sm.feedEmpty');
+      list.append(empty);
+      return;
+    }
+
+    const locale = settings.language === 'en' ? 'en-US' : 'zh-CN';
+    for (const evt of items.slice(0, 60)) {
+      const card = document.createElement('div');
+      card.className = 'news-item unread';
+
+      const top = document.createElement('div');
+      top.className = 'news-item-top';
+      const chainTag = document.createElement('span');
+      chainTag.className = 'sm-chain-tag';
+      chainTag.textContent = evt.chainName || evt.chain;
+
+      const sideBadge = document.createElement('span');
+      sideBadge.className = `sm-side-badge ${evt.side === 'sell' ? 'sell' : 'buy'}`;
+      sideBadge.textContent = evt.side === 'sell' ? tr('sm.sell') : tr('sm.buy');
+
+      const timeEl = document.createElement('span');
+      timeEl.textContent = new Date(evt.timestampMs || Date.now()).toLocaleString(locale, { hour12: false });
+      top.append(chainTag, sideBadge, timeEl);
+
+      const title = document.createElement('div');
+      title.className = 'news-item-title';
+      const nameEl = document.createElement('strong');
+      nameEl.className = 'sm-wallet-name';
+      nameEl.textContent = evt.walletLabel;
+      nameEl.style.color = evt.walletColor || '#e11d48';
+      const verb = document.createTextNode(` ${evt.side === 'sell' ? tr('sm.actionSell') : tr('sm.actionBuy')} `);
+      const symEl = document.createElement('strong');
+      symEl.textContent = evt.tokenSymbol;
+      const details = [
+        evt.quoteAmountText ? `${evt.quoteAmountText} ${evt.quoteSymbol}` : '',
+        evt.tokenAmountText ? `${evt.tokenAmountText} ${evt.tokenSymbol}` : '',
+        evt.marketCapText ? `FDV ${evt.marketCapText}` : ''
+      ].filter(Boolean).join(' · ');
+      title.append(nameEl, verb, symEl);
+      if (details) {
+        const dEl = document.createElement('small');
+        dEl.style.display = 'block';
+        dEl.style.color = '#64748b';
+        dEl.style.fontWeight = '500';
+        dEl.textContent = details;
+        title.append(dEl);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'news-item-foot';
+      const gmgnBtn = document.createElement('button');
+      gmgnBtn.type = 'button';
+      gmgnBtn.className = 'ghost-btn';
+      gmgnBtn.style.fontWeight = '700';
+      gmgnBtn.textContent = tr('sm.openGmgn');
+      gmgnBtn.addEventListener('click', () => API.openExternal(evt.gmgnUrl));
+      foot.append(gmgnBtn);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'ghost-btn';
+      copyBtn.textContent = tr('ca.copy');
+      MotionUI.bindCopyMorph(copyBtn, () => evt.tokenAddress, text => API.writeClipboard(text), {
+        getCopiedText: () => tr('ca.copied')
+      });
+      foot.append(copyBtn);
+
+      if (evt.explorerUrl) {
+        const txBtn = document.createElement('button');
+        txBtn.type = 'button';
+        txBtn.className = 'ghost-btn';
+        txBtn.textContent = 'Tx ↗';
+        txBtn.addEventListener('click', () => API.openExternal(evt.explorerUrl));
+        foot.append(txBtn);
+      }
+
+      card.append(top, title, foot);
+      list.append(card);
+    }
+  }
+
+  function renderSmartMoney() {
+    renderSmartMoneyStatus();
+    renderSmartMoneyWallets();
+    renderSmartMoneyEvents();
+    syncSmColorUi($('sm-color-input')?.value);
+  }
+
+  $('sm-add-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const payload = {
+        chain: $('sm-chain-select').value,
+        address: $('sm-address-input').value.trim(),
+        label: $('sm-label-input').value.trim(),
+        color: $('sm-color-input').value
+      };
+      const res = await API.smartMoneyAddWallet(payload);
+      const added = res.settings?.smartMoneyWallets?.[0];
+      $('sm-address-input').value = '';
+      $('sm-label-input').value = '';
+      applyStatePayload(res);
+      toast(tr('sm.addedToast', { name: added?.label || payload.label || '' }));
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $('sm-filter-tabs')?.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentSmFilter = btn.dataset.smFilter || 'all';
+      $('sm-filter-tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      smFilterPill.update();
+      renderSmartMoneyEvents();
+    });
+  });
+
+  $('sm-clear-events')?.addEventListener('click', () => {
+    API.smartMoneyClearEvents().then(res => {
+      if (res?.smartMoney) smartMoneyState = res.smartMoney;
+      renderSmartMoneyEvents();
+      toast(tr('sm.clearedToast'));
+    }).catch(err => toast(err.message, true));
+  });
+
+  $('sm-demo-buy')?.addEventListener('click', () => {
+    API.smartMoneyDemoEvent('buy').then(() => toast(tr('sm.demoBuyToast'))).catch(err => toast(err.message, true));
+  });
+  $('sm-demo-sell')?.addEventListener('click', () => {
+    API.smartMoneyDemoEvent('sell').then(() => toast(tr('sm.demoSellToast'))).catch(err => toast(err.message, true));
+  });
+
   // Finance: GMGN & Binance
   for (const id of ['gmgn-wallet-chain', 'gmgn-default-chain']) {
     for (const [chain, [name]] of Object.entries(F.CHAINS)) {
@@ -1329,7 +1678,7 @@
       else val = el.value;
       try {
         await patch({ [key]: val });
-        if (['tweetSound', 'newsSound', 'alertSound'].includes(key) && val !== 'none') {
+        if (['tweetSound', 'newsSound', 'alertSound', 'smartMoneySound'].includes(key) && val !== 'none') {
           Sound?.play(val, settings.notificationVolume).catch(() => {});
         } else if (key === 'notificationVolume' && val > 0) {
           const sample = settings.tweetSound !== 'none'
@@ -1451,11 +1800,13 @@
     }
     if (nextPayload.news) newsState = nextPayload.news;
     if (nextPayload.price) priceState = nextPayload.price;
+    if (nextPayload.smartMoney) smartMoneyState = nextPayload.smartMoney;
     if (nextPayload.caHistory) caHistory = nextPayload.caHistory;
 
     renderSettings();
     renderNews();
     renderPriceState();
+    renderSmartMoney();
     renderCaHistory();
   }
 
@@ -1471,6 +1822,10 @@
   API.onPriceState(nextPrice => {
     priceState = nextPrice;
     renderPriceState();
+  });
+  API.onSmartMoneyState?.(nextSm => {
+    smartMoneyState = nextSm;
+    renderSmartMoney();
   });
   API.onVisibilityChanged?.(({ visible }) => {
     windowVisible = Boolean(visible);

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('DafeiyuPetAPI', {
   onNewsCleared: handler => subscribe('news:cleared', handler),
   onNewsRead: handler => subscribe('news:read', handler),
   onPriceAlert: handler => subscribe('price:alert', handler),
+  onSmartMoneyEvent: handler => subscribe('smart-money:event', handler),
   onCaResult: handler => subscribe('ca:result', handler),
   onPetCommand: handler => subscribe('pet:command', handler),
   onPetLayout: handler => subscribe('pet:layout', handler),

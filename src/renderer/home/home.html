@@ -34,6 +34,10 @@
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 9 11l4 4 8-8"/><path d="M17 7h4v4"/></svg>
         <span data-i18n="nav.alerts">盯盘与 CA</span>
       </button>
+      <button data-tab="smartmoney" class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="2"/></svg>
+        <span data-i18n="nav.smartmoney">聪明钱追踪</span>
+      </button>
       <button data-tab="finance" class="nav-item">
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><path d="M16 14h2"/></svg>
         <span data-i18n="nav.finance">账户数据</span>
@@ -367,6 +371,88 @@
             <h4 data-i18n="ca.historyTitle">最近查询记录</h4>
             <div id="ca-history-list" class="ca-history-list"></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.5 聪明钱追踪 -->
+    <section id="tab-smartmoney" class="tab-panel" hidden>
+      <div class="page-heading">
+        <div class="eyebrow" data-i18n="sm.eyebrow">SMART MONEY · EVM &amp; SOLANA LIVE TRACKER</div>
+        <div class="heading-row">
+          <h1 data-i18n="sm.h1">聪明钱一出手，第一时间喊你冲。</h1>
+          <button type="button" class="help-tip" data-tip-i18n="tip.smHeader" aria-label="?">?</button>
+        </div>
+      </div>
+
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="ws-status-pill" id="sm-status-pill"><i class="dot"></i><span>未连接</span></div>
+          <label class="inline-switch">
+            <span data-i18n="sm.enable">启用聪明钱监听</span>
+            <input type="checkbox" data-setting="smartMoneyEnabled" role="switch">
+          </label>
+          <label class="inline-switch">
+            <span data-i18n="sm.dnd">仅记录（不弹窗）</span>
+            <input type="checkbox" data-setting="smartMoneyDnd" role="switch">
+          </label>
+          <div class="toolbar-spacer"></div>
+          <button type="button" id="sm-demo-buy" class="secondary magnetic-btn" data-i18n="sm.demoBuy">演示买入提醒</button>
+          <button type="button" id="sm-demo-sell" class="secondary magnetic-btn" data-i18n="sm.demoSell">演示卖出提醒</button>
+          <button type="button" class="ghost-btn" data-goto="settings" data-i18n="news.soundShortcut">提示音与音量设置 →</button>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="card">
+          <h3 data-i18n="sm.addTitle">添加聪明钱钱包</h3>
+          <form id="sm-add-form" class="sm-add-form" autocomplete="off">
+            <div class="form-grid-2">
+              <label><span data-i18n="sm.chainLabel">公链网络</span>
+                <select id="sm-chain-select">
+                  <option value="bsc">BSC</option>
+                  <option value="sol">Solana</option>
+                  <option value="eth">Ethereum</option>
+                  <option value="base">Base</option>
+                  <option value="arbitrum">Arbitrum</option>
+                </select>
+              </label>
+              <label><span data-i18n="sm.remarkLabel">备注名字</span>
+                <input id="sm-label-input" maxlength="24" data-i18n-placeholder="sm.remarkPh" placeholder="如：麻吉大哥、SOL榜一">
+              </label>
+            </div>
+            <label class="setting-block"><span data-i18n="sm.addressLabel">钱包地址（支持自动识别）</span>
+              <input id="sm-address-input" spellcheck="false" data-i18n-placeholder="sm.addressPh" placeholder="粘贴 0x... (BSC/ETH/Base/Arbitrum) 或 Solana 地址">
+            </label>
+            <div class="setting-block">
+              <span class="sm-color-label" data-i18n="sm.colorLabel">名字字体颜色</span>
+              <div class="sm-color-bar">
+                <div id="sm-color-swatches" class="sm-color-swatches"></div>
+                <input id="sm-color-input" type="color" class="sm-color-input" value="#e11d48" aria-label="Color">
+                <span id="sm-color-preview" class="sm-color-preview" data-i18n="sm.colorPreviewSample">示例聪明钱</span>
+              </div>
+            </div>
+            <button type="submit" id="sm-add-btn" class="primary magnetic-btn" data-i18n="sm.addBtn">添加到监控名单</button>
+          </form>
+
+          <div class="section-head-inline" style="margin-top:18px">
+            <h3 data-i18n="sm.walletsTitle">已监控名单</h3>
+            <span class="soft-tag" id="sm-wallets-count">0</span>
+          </div>
+          <div id="sm-wallets-list" class="rules-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="inbox-header">
+            <h3 data-i18n="sm.feedTitle">实时买卖动态</h3>
+            <button type="button" id="sm-clear-events" class="ghost-btn" data-i18n="sm.clearBtn">清空记录</button>
+          </div>
+          <div class="pill-filter-row" id="sm-filter-tabs">
+            <button type="button" class="filter-pill active" data-sm-filter="all" data-i18n="sm.filter.all">全部</button>
+            <button type="button" class="filter-pill" data-sm-filter="buy" data-i18n="sm.filter.buy">买入</button>
+            <button type="button" class="filter-pill" data-sm-filter="sell" data-i18n="sm.filter.sell">卖出</button>
+          </div>
+          <div id="sm-events-list" class="news-list"></div>
         </div>
       </div>
     </section>
@@ -733,6 +819,23 @@
                 <button type="button" class="secondary sound-preview-btn" data-sound-preview="alertSound" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>
+            <div class="sound-picker-block">
+              <label for="sound-sm-select" data-i18n="settings.smartMoneySound">聪明钱交易提示音</label>
+              <div class="sound-picker-row">
+                <select id="sound-sm-select" data-setting="smartMoneySound">
+                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
+                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
+                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
+                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
+                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
+                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
+                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
+                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
+                  <option value="none" data-i18n="sound.none">静音（不响）</option>
+                </select>
+                <button type="button" class="secondary sound-preview-btn" data-sound-preview="smartMoneySound" data-i18n="settings.soundPreview">试听</button>
+              </div>
+            </div>
           </div>
           <div class="switch-row">
             <div class="switch-label-group">
@@ -787,6 +890,7 @@
   <script src="../../shared/alerts-core.js"></script>
   <script src="../../shared/news-core.js"></script>
   <script src="../../shared/ca-core.js"></script>
+  <script src="../../shared/smart-money-core.js"></script>
   <script src="../../shared/core.js"></script>
   <script src="../../shared/i18n.js"></script>
   <script src="../../shared/finance-core.js"></script>

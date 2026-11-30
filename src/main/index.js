@@ -24,6 +24,7 @@ const { createJsonFileStore, createVaultStore } = require('./store');
 const { createNewsService } = require('./news-service');
 const { createPriceService } = require('./price-service');
 const { createCaService } = require('./ca-service');
+const { createSmartMoneyService } = require('./smart-money-service');
 const { createSkinService } = require('./skin-service');
 const { createPetWindowManager } = require('./pet-window');
 const { createHomeWindowManager } = require('./home-window');
@@ -153,6 +154,10 @@ app.whenReady().then(async () => {
     path.join(userDataDir, 'news-history.json'),
     { items: [] }
   );
+  const smartMoneyHistoryStore = createJsonFileStore(
+    path.join(userDataDir, 'smart-money-history.json'),
+    { events: [], seenKeys: [] }
+  );
   const vaultDir = path.join(userDataDir, 'vault');
   const binanceVault = createVaultStore('binance', {
     vaultDir,
@@ -241,6 +246,11 @@ app.whenReady().then(async () => {
       updateSettings({ priceAlertRules: rules });
       ipcController.broadcastState();
     },
+    offlineMode: SMOKE_MODE
+  });
+  const smartMoneyService = createSmartMoneyService({
+    historyStore: smartMoneyHistoryStore,
+    getSettings,
     offlineMode: SMOKE_MODE
   });
 
@@ -392,6 +402,7 @@ app.whenReady().then(async () => {
     newsService,
     priceService,
     caService,
+    smartMoneyService,
     skinService,
     updatesService,
     encryptionStatus: () => binanceVault.encryptionStatus(),
@@ -445,6 +456,18 @@ app.whenReady().then(async () => {
     popoverManager.send('price:state', state);
   });
 
+  smartMoneyService.on('event', evt => {
+    const s = getSettings();
+    if (evt?.demo || !s.smartMoneyDnd) {
+      if (idlePowerPaused && !systemPowerPaused) {
+        idlePowerPaused = false;
+        syncPowerPauseState();
+      }
+      petManager.send('smart-money:event', evt);
+    }
+  });
+  smartMoneyService.on('state', state => homeManager.send('smart-money:state', state));
+
   createApplicationMenu(tab => homeManager.open(tab), settings.language);
 
   if (!SMOKE_MODE) {
@@ -480,6 +503,7 @@ app.whenReady().then(async () => {
   refreshTrayAndShortcuts();
   newsService.start();
   priceService.start();
+  smartMoneyService.start();
 
   if (!SMOKE_MODE) {
     idleCheckTimer = setInterval(() => {
@@ -509,6 +533,7 @@ app.whenReady().then(async () => {
     }
     newsService.stop();
     priceService.stop();
+    smartMoneyService.stop();
   });
 
   let resumeRecreateTimer = null;
@@ -548,6 +573,7 @@ app.whenReady().then(async () => {
     syncPowerPauseState();
     newsService.reconnect();
     priceService.reconnect();
+    smartMoneyService.reconnect();
     if (!SMOKE_MODE && getSettings().enabled) {
       petManager.ensureAlive();
       petManager.reclamp();
@@ -848,7 +874,7 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
   priceService.handleTickerUpdate('SOLUSDT', '142.80', '134.10');
   await sleep(250);
 
-  for (const tab of ['room', 'news', 'alerts', 'finance', 'skins', 'settings']) {
+  for (const tab of ['room', 'news', 'alerts', 'smartmoney', 'finance', 'skins', 'settings']) {
     await homeWin.webContents.executeJavaScript(`window.__DAFEIYU_HOME_DEBUG__.activateTab(${JSON.stringify(tab)})`);
     if (tab === 'skins') {
       await homeWin.webContents.executeJavaScript('Promise.all([window.__DAFEIYU_HOME_DEBUG__.skinsReady(), window.__DAFEIYU_HOME_DEBUG__.galleryReady()])');
@@ -936,7 +962,7 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
       whiteMainBg: isNeutralWhite(mainBg),
       skinsNoBadge: !document.querySelector('.nav-item[data-tab="skins"] em'),
       newsBadgeExists: Boolean(document.getElementById('nav-news-badge')),
-      navOrderOk: JSON.stringify([...document.querySelectorAll('#sidebar-nav .nav-item')].map(el => el.dataset.tab)) === '["room","skins","news","alerts","finance","settings"]',
+      navOrderOk: JSON.stringify([...document.querySelectorAll('#sidebar-nav .nav-item')].map(el => el.dataset.tab)) === '["room","skins","news","alerts","smartmoney","finance","settings"]',
       skinCardCount: skinCards.length,
       skinOrderMatches,
       allSkinCardsClean,
