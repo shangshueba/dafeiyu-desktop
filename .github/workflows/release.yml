@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-mac:
     name: Build macOS (${{ matrix.arch }})
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 90
     strategy:
       fail-fast: false
