@@ -111,3 +111,38 @@ test('news-core: extracts tweet IDs, normalizes Tree News tweets, and deduplicat
   assert.equal(merged.url, 'https://eqn.news/monitor/18599');
   assert.equal(merged.sourceUrl, 'https://x.com/heyibinance/status/2127068292150075632');
 });
+
+test('news-core: detectTweetAvatar maps CZ, Yi He, and Elon Musk items accurately', () => {
+  assert.equal(newsCore.detectTweetAvatar({
+    channels: ['cz'],
+    source: 'CZ_Binance',
+    url: 'https://eqn.news/monitor/18453',
+    sourceUrl: 'https://x.com/cz_binance/status/2127000000000000001'
+  }), 'cz');
+
+  assert.equal(newsCore.detectTweetAvatar({
+    channels: ['cz'],
+    source: 'Heyibinance [quote]',
+    url: 'https://eqn.news/monitor/18535',
+    sourceUrl: 'https://x.com/heyibinance/status/2127369093300000001'
+  }), 'heyi');
+
+  assert.equal(newsCore.detectTweetAvatar({
+    channels: ['cz'],
+    source: 'Heyibinance X Follow New',
+    url: 'https://eqn.news/monitor/18460',
+    sourceUrl: ''
+  }), 'heyi');
+
+  assert.equal(newsCore.detectTweetAvatar({
+    channels: ['elon'],
+    source: 'ElonMusk',
+    url: 'https://x.com/elonmusk/status/2127000000000000002'
+  }), 'elon');
+
+  assert.equal(newsCore.detectTweetAvatar({
+    channels: ['binance'],
+    source: 'Binance EN',
+    url: 'https://eqn.news/monitor/18580'
+  }), '');
+});

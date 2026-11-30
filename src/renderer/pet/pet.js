@@ -17,6 +17,11 @@
     gmgn: '../../../assets/icons/provider-gmgn.png',
     binance: '../../../assets/icons/provider-binance.png'
   };
+  const TWEET_AVATARS = {
+    cz: '../../../assets/icons/avatar-cz.png',
+    heyi: '../../../assets/icons/avatar-heyi.png',
+    elon: '../../../assets/icons/avatar-elon.png'
+  };
 
   const world = document.getElementById('pet-world');
   const petBox = document.getElementById('pet-box');
@@ -504,13 +509,24 @@
     const item = entry.item;
     const isUrgent = entry.priority === 'urgent';
 
-    const dot = document.createElement('span');
-    dot.className = `live-dot ${isUrgent ? 'urgent' : ''}`;
+    const avatarKey = NewsCore.detectTweetAvatar ? NewsCore.detectTweetAvatar(item) : '';
+    let lead;
+    if (avatarKey && TWEET_AVATARS[avatarKey]) {
+      lead = document.createElement('img');
+      lead.className = `provider-icon tweet-avatar avatar-${avatarKey}${isUrgent ? ' urgent' : ''}`;
+      lead.src = TWEET_AVATARS[avatarKey];
+      lead.alt = '';
+      lead.width = 17;
+      lead.height = 17;
+    } else {
+      lead = document.createElement('span');
+      lead.className = `live-dot ${isUrgent ? 'urgent' : ''}`;
+    }
     const timeStr = new Date(item.timestampMs).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
     const titleSpan = document.createElement('span');
     titleSpan.textContent = `${item.source} · ${timeStr}`;
 
-    bubbleHead.replaceChildren(dot, titleSpan);
+    bubbleHead.replaceChildren(lead, titleSpan);
     if (newsQueue.length > 1) {
       const dots = document.createElement('span');
       dots.className = 'pagination-dots';

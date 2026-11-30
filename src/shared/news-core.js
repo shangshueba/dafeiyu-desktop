@@ -302,11 +302,34 @@
     return item.url || item.sourceUrl || 'https://eqn.news/';
   }
 
+  function detectTweetAvatar(item) {
+    if (!item || typeof item !== 'object') return '';
+    const urls = `${item.sourceUrl || ''} ${item.url || ''}`;
+    if (/(?:x|twitter)\.com\/cz_binance(?:[/?#]|$)/i.test(urls)) return 'cz';
+    if (/(?:x|twitter)\.com\/heyibinance(?:[/?#]|$)/i.test(urls)) return 'heyi';
+    if (/(?:x|twitter)\.com\/elonmusk(?:[/?#]|$)/i.test(urls)) return 'elon';
+
+    const source = String(item.source || '').trim();
+    if (/cz_binance|^cz(?:\b|[\s_\[])/i.test(source)) return 'cz';
+    if (/heyibinance|\bhe\s*yi\b|\byi\s*he\b|何一/i.test(source)) return 'heyi';
+    if (/elon\s*musk|elonmusk|马斯克/i.test(source)) return 'elon';
+
+    const channels = Array.isArray(item.channels) ? item.channels : [];
+    if (channels.includes('elon')) return 'elon';
+    if (channels.includes('cz')) {
+      const body = `${item.titleEn || ''} ${item.displayTitle || ''}`;
+      if (/@heyibinance/i.test(body)) return 'heyi';
+      if (/@cz_binance/i.test(body)) return 'cz';
+    }
+    return '';
+  }
+
   const api = {
     AVAILABLE_CHANNELS,
     CHANNEL_IDS,
     TREE_HANDLE_CHANNELS,
     extractTweetId,
+    detectTweetAvatar,
     safeHttpsUrl,
     normalizeNewsItem,
     normalizeTreeNewsItem,

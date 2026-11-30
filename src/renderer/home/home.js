@@ -10,6 +10,11 @@
   const AlertsCore = window.DafeiyuAlerts;
   const MotionUI = window.DafeiyuMotionUI;
   const Sound = window.DafeiyuSound;
+  const TWEET_AVATARS = {
+    cz: '../../../assets/icons/avatar-cz.png',
+    heyi: '../../../assets/icons/avatar-heyi.png',
+    elon: '../../../assets/icons/avatar-elon.png'
+  };
 
   const $ = id => document.getElementById(id);
 
@@ -496,7 +501,19 @@
       const top = document.createElement('div');
       top.className = 'news-item-top';
       const timeStr = new Date(item.timestampMs).toLocaleString(locale, { hour12: false });
-      top.textContent = `${item.source} · ${timeStr} · ${(item.channels || []).join(', ')}`;
+      const avatarKey = NewsCore.detectTweetAvatar ? NewsCore.detectTweetAvatar(item) : '';
+      if (avatarKey && TWEET_AVATARS[avatarKey]) {
+        const av = document.createElement('img');
+        av.className = 'news-item-avatar';
+        av.src = TWEET_AVATARS[avatarKey];
+        av.alt = '';
+        av.width = 16;
+        av.height = 16;
+        top.append(av);
+      }
+      const meta = document.createElement('span');
+      meta.textContent = `${item.source} · ${timeStr} · ${(item.channels || []).join(', ')}`;
+      top.append(meta);
 
       const title = document.createElement('div');
       title.className = 'news-item-title';
