@@ -713,7 +713,7 @@
 
     bubbleActions.replaceChildren();
     const gmgnBtn = document.createElement('button');
-    gmgnBtn.className = 'primary-pill';
+    gmgnBtn.className = 'btn-gmgn';
     gmgnBtn.textContent = 'GMGN ↗';
     gmgnBtn.addEventListener('click', () => API.openExternal(s.gmgnUrl));
 
@@ -722,6 +722,7 @@
     dexBtn.addEventListener('click', () => API.openExternal(s.dexScreenerUrl));
 
     const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-copy-ca';
     copyBtn.textContent = tr('ca.copy');
     MotionUI.bindCopyMorph(copyBtn, () => s.address, text => API.writeClipboard(text), {
       getCopiedText: () => tr('ca.copied')
@@ -823,12 +824,13 @@
 
     bubbleActions.replaceChildren();
     const gmgnBtn = document.createElement('button');
-    gmgnBtn.className = 'primary-pill';
+    gmgnBtn.className = 'btn-gmgn';
     gmgnBtn.textContent = tr('sm.openGmgn');
     gmgnBtn.addEventListener('click', () => API.openExternal(evt.gmgnUrl));
     bubbleActions.append(gmgnBtn);
 
     const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-copy-ca';
     copyBtn.textContent = tr('ca.copy');
     MotionUI.bindCopyMorph(copyBtn, () => evt.tokenAddress, text => API.writeClipboard(text), {
       getCopiedText: () => tr('ca.copied')
@@ -1323,7 +1325,7 @@
       if (smartMoneyQueue.length > 10) smartMoneyQueue.length = 10;
     }
     play(evt.side === 'buy' ? 'buy' : 'alert', { silent: true, skipSound: true });
-    playNotificationSound(settings.smartMoneySound);
+    playNotificationSound(evt.walletSound || settings.smartMoneySound);
     showCurrentSmartMoneyBubble();
   });
 

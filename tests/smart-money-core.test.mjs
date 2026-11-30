@@ -19,22 +19,80 @@ function u256Hex(n) {
   return '0x' + BigInt(n).toString(16).padStart(64, '0');
 }
 
-test('smart-money-core: validates, deduplicates, sanitizes colors, and formats GMGN URLs', () => {
+test('smart-money-core: validates, deduplicates, sanitizes colors, sounds, capacity, and formats GMGN URLs', () => {
   const wallets = SM.sanitizeWallets([
-    { chain: 'bsc', address: WALLET_EVM.toUpperCase(), label: '榜一大哥', color: '#2563EB' },
-    { chain: 'bsc', address: WALLET_EVM.toLowerCase(), label: '重复应被过滤', color: '#000000' },
-    { chain: 'sol', address: WALLET_SOL, label: 'SOL 猎手', color: 'bad-color' },
+    { chain: 'bsc', address: WALLET_EVM.toUpperCase(), label: '榜一大哥', color: '#2563EB', sound: 'bell' },
+    { chain: 'bsc', address: WALLET_EVM.toLowerCase(), label: '重复应被过滤', color: '#000000', sound: 'cash' },
+    { chain: 'sol', address: WALLET_SOL, label: 'SOL 猎手', color: 'bad-color', sound: 'invalid-sound' },
     { chain: 'bsc', address: 'not-an-address', label: 'bad' }
   ]);
   assert.equal(wallets.length, 2);
   assert.equal(wallets[0].address, WALLET_EVM.toLowerCase());
   assert.equal(wallets[0].color, '#2563eb');
+  assert.equal(wallets[0].sound, 'bell');
   assert.equal(wallets[1].address, WALLET_SOL);
   assert.equal(wallets[1].color, SM.PRESET_COLORS[0]);
+  assert.equal(wallets[1].sound, '');
+
+  // Capacity supports 120+ wallets (> previous 40 cap)
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    chain: 'bsc',
+    address: '0x' + (i + 1000).toString(16).padStart(40, '0'),
+    label: `W${i}`
+  }));
+  assert.equal(SM.sanitizeWallets(many).length, 120);
 
   assert.equal(SM.gmgnTokenUrl('sol', TOKEN_SOL), `https://gmgn.ai/sol/token/${TOKEN_SOL}`);
   assert.equal(SM.gmgnTokenUrl('bsc', TOKEN_EVM), `https://gmgn.ai/bsc/token/${TOKEN_EVM}`);
   assert.equal(SM.txExplorerUrl('bsc', '0xabc'), 'https://bscscan.com/tx/0xabc');
+});
+
+test('smart-money-core: parseWalletImport parses GMGN JSON export and text formats across EVM & Solana', () => {
+  const WALLET_EVM_2 = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const WALLET_SOL_2 = 'So11111111111111111111111111111111111111112';
+
+  // 1. Standard GMGN exported JSON array with trailing comma & emoji
+  const gmgnJson = `[
+    { "address": "${WALLET_SOL}", "name": "SmartWhale1", "emoji": "🚀" },
+    { "address": "${WALLET_EVM}", "name": "BSC巨鲸", "emoji": "🐳" },
+    { "address": "bad-addr", "name": "Bad" },
+  ]`;
+  const r1 = SM.parseWalletImport(gmgnJson, { defaultEvmChains: ['bsc', 'base'], defaultSound: 'cash' });
+  assert.equal(r1.wallets.length, 3); // 1 SOL + 2 EVM chains (bsc, base)
+  assert.equal(r1.solCount, 1);
+  assert.equal(r1.evmCount, 2);
+  assert.equal(r1.skippedInvalid, 1);
+  assert.equal(r1.wallets[0].chain, 'sol');
+  assert.equal(r1.wallets[0].label, '🚀 SmartWhale1');
+  assert.equal(r1.wallets[0].sound, 'cash');
+  assert.equal(r1.wallets[1].chain, 'bsc');
+  assert.equal(r1.wallets[2].chain, 'base');
+
+  // 2. Wrapped object format + none sound
+  const wrappedJson = JSON.stringify({ wallets: [{ address: WALLET_EVM_2, remark: 'NoSound', sound: 'none' }] });
+  const r2 = SM.parseWalletImport(wrappedJson, { defaultEvmChains: ['eth'] });
+  assert.equal(r2.wallets.length, 1);
+  assert.equal(r2.wallets[0].chain, 'eth');
+  assert.equal(r2.wallets[0].sound, 'none');
+
+  // 3. Mixed plain text lines (address:remark, address：remark, remark,address, space separated, duplicate)
+  const textLines = [
+    '# header comment',
+    'address,name',
+    `${WALLET_EVM}:榜一大哥`,
+    `${WALLET_SOL}：SOL冲狗`,
+    `大佬二号,${WALLET_EVM_2}`,
+    `${WALLET_SOL_2} 包装SOL`,
+    `${WALLET_EVM}:重复过滤`
+  ].join('\n');
+  const r3 = SM.parseWalletImport(textLines, { defaultEvmChains: ['bsc'] });
+  assert.equal(r3.wallets.length, 4);
+  assert.equal(r3.skippedDuplicate, 1);
+  assert.equal(r3.wallets[0].label, '榜一大哥');
+  assert.equal(r3.wallets[1].chain, 'sol');
+  assert.equal(r3.wallets[1].label, 'SOL冲狗');
+  assert.equal(r3.wallets[2].label, '大佬二号');
+  assert.equal(r3.wallets[3].label, '包装SOL');
 });
 
 test('smart-money-core: parses EVM buys (native BNB / USDT), sells (WBNB Withdrawal), and ignores plain transfers', () => {

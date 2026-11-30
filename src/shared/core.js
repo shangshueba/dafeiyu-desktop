@@ -9,7 +9,9 @@
   const UI_THEMES = Object.freeze(['obsidian', 'whale', 'emerald', 'amber', 'crimson']);
 
   const SOUND_PRESETS = Object.freeze([
-    'chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren', 'none'
+    'chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren',
+    'bell', 'cash', 'harp', 'arcade', 'laser', 'sonar', 'woodblock', 'piano',
+    'whistle', 'gong', 'drop', 'fanfare', 'none'
   ]);
 
   const DEFAULTS = Object.freeze({

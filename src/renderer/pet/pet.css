@@ -448,6 +448,20 @@ button:focus-visible { outline: 2px solid #6d9de5; outline-offset: 2px; }
 .bubble-actions button.primary-pill:hover {
   filter: brightness(1.06);
 }
+.bubble-actions button.btn-gmgn {
+  background: #16a34a;
+  color: #ffffff;
+}
+.bubble-actions button.btn-gmgn:hover {
+  background: #15803d;
+}
+.bubble-actions button.btn-copy-ca {
+  background: #facc15;
+  color: #1f2937;
+}
+.bubble-actions button.btn-copy-ca:hover {
+  background: #eab308;
+}
 .bubble-actions button.is-copied {
   background: #e6f6ed;
   color: #128549;

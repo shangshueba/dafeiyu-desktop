@@ -34,6 +34,11 @@
   let currentAccount = 'gmgn';
   let currentNewsFilter = 'all';
   let currentSmFilter = 'all';
+  let currentSmAddMode = 'single';
+  let currentSmWalletChainFilter = 'all';
+  let currentSmWalletSearch = '';
+  const SM_PAGE_SIZE = 100;
+  let smVisibleLimit = SM_PAGE_SIZE;
   let smEditingWalletId = '';
   let currentRuleType = 'target';
   let toastTimer = 0;
@@ -101,6 +106,8 @@
   const langPill = MotionUI.bindSlidingPill($('lang-switch'), 'button', { activeSelector: '.active' });
   const newsFilterPill = MotionUI.bindSlidingPill($('news-filter-tabs'), 'button', { activeSelector: '.active' });
   const smFilterPill = MotionUI.bindSlidingPill($('sm-filter-tabs'), 'button', { activeSelector: '.active' });
+  const smAddModePill = MotionUI.bindSlidingPill($('sm-add-mode-tabs'), 'button', { activeSelector: '.active' });
+  const smWalletChainPill = MotionUI.bindSlidingPill($('sm-wallet-chain-tabs'), 'button', { activeSelector: '.active' });
   const ruleTypePill = MotionUI.bindSlidingPill($('rule-type-tabs'), 'button', { activeSelector: '.active' });
   const accountPill = MotionUI.bindSlidingPill($('account-tabs'), 'button', { activeSelector: '[aria-selected="true"]' });
   const posPill = MotionUI.bindSlidingPill($('position-buttons'), 'button', { activeSelector: '.active' });
@@ -285,7 +292,11 @@
       langPill.update();
       if (tab === 'news') newsFilterPill.update();
       if (tab === 'alerts') ruleTypePill.update();
-      if (tab === 'smartmoney') smFilterPill.update();
+      if (tab === 'smartmoney') {
+        smFilterPill.update();
+        smAddModePill.update();
+        smWalletChainPill.update();
+      }
       if (tab === 'finance') accountPill.update();
       if (tab === 'settings') posPill.update();
     });
@@ -323,6 +334,8 @@
     $('lang-switch').querySelectorAll('button').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.lang === lang);
     });
+
+    populateAllSoundSelects?.();
 
     highlightTagInput.setPlaceholder(tr('news.highlightPh'));
     blockTagInput.setPlaceholder(tr('news.blockPh'));
@@ -922,7 +935,49 @@
       .catch(err => toast(err.message, true));
   });
 
-  // Smart Money Tracker
+  // Smart Money Tracker & Dynamic Sound Pickers
+  function populateSoundSelect(selectEl, { includeDefault = false } = {}) {
+    if (!selectEl) return;
+    const prev = selectEl.value;
+    selectEl.replaceChildren();
+    if (includeDefault) {
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = tr('sound.defaultInherit');
+      selectEl.append(defOpt);
+    }
+    const presets = C.SOUND_PRESETS || ['chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren', 'none'];
+    for (const id of presets) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = tr(`sound.${id}`);
+      selectEl.append(opt);
+    }
+    if (prev && [...selectEl.options].some(o => o.value === prev)) {
+      selectEl.value = prev;
+    } else if (includeDefault) {
+      selectEl.value = '';
+    }
+  }
+
+  function populateAllSoundSelects() {
+    for (const id of ['sound-tweet-select', 'sound-news-select', 'sound-alert-select', 'sound-sm-select']) {
+      populateSoundSelect($(id), { includeDefault: false });
+    }
+    for (const id of ['sm-sound-select', 'sm-import-sound-select']) {
+      populateSoundSelect($(id), { includeDefault: true });
+    }
+  }
+
+  function previewSoundId(presetId, { silentNone = false } = {}) {
+    const resolved = presetId === '' ? (settings.smartMoneySound || 'siren') : presetId;
+    if (!resolved || resolved === 'none') {
+      if (!silentNone) toast(tr('sound.none'));
+      return;
+    }
+    Sound?.play(resolved, settings.notificationVolume).catch(() => {});
+  }
+
   function syncSmColorUi(color) {
     const clean = SmartMoney?.sanitizeColor ? SmartMoney.sanitizeColor(color) : '#e11d48';
     if ($('sm-color-input')) $('sm-color-input').value = clean;
@@ -965,6 +1020,90 @@
       $('sm-chain-select').value = 'bsc';
     }
   });
+  $('sm-sound-select')?.addEventListener('change', e => previewSoundId(e.target.value, { silentNone: true }));
+  $('sm-import-sound-select')?.addEventListener('change', e => previewSoundId(e.target.value, { silentNone: true }));
+  $('sm-sound-preview-btn')?.addEventListener('click', () => previewSoundId($('sm-sound-select')?.value ?? ''));
+  $('sm-import-sound-preview')?.addEventListener('click', () => previewSoundId($('sm-import-sound-select')?.value ?? ''));
+
+  $('sm-add-mode-tabs')?.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentSmAddMode = btn.dataset.smAddMode === 'import' ? 'import' : 'single';
+      $('sm-add-mode-tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      if ($('sm-single-panel')) $('sm-single-panel').hidden = currentSmAddMode !== 'single';
+      if ($('sm-import-panel')) $('sm-import-panel').hidden = currentSmAddMode !== 'import';
+      smAddModePill.update();
+    });
+  });
+
+  function getSelectedImportEvmChains() {
+    const box = $('sm-import-evm-chains');
+    if (!box) return ['bsc'];
+    const checked = [...box.querySelectorAll('input[type="checkbox"]:checked')].map(el => el.value);
+    return checked.length ? checked : ['bsc'];
+  }
+
+  let smImportPreviewTimer = 0;
+  function updateSmImportPreview() {
+    const el = $('sm-import-preview');
+    if (!el || !SmartMoney?.parseWalletImport) return;
+    const raw = ($('sm-import-text')?.value || '').trim();
+    if (!raw) {
+      el.textContent = tr('sm.importPreviewEmpty');
+      return;
+    }
+    const parsed = SmartMoney.parseWalletImport(raw, {
+      defaultEvmChains: getSelectedImportEvmChains()
+    });
+    el.textContent = parsed.wallets.length
+      ? tr('sm.importPreview', { total: parsed.wallets.length, evm: parsed.evmCount, sol: parsed.solCount })
+      : tr('sm.importPreviewEmpty');
+  }
+
+  $('sm-import-text')?.addEventListener('input', () => {
+    clearTimeout(smImportPreviewTimer);
+    smImportPreviewTimer = setTimeout(updateSmImportPreview, 120);
+  });
+  $('sm-import-evm-chains')?.addEventListener('change', updateSmImportPreview);
+
+  $('sm-import-file-btn')?.addEventListener('click', () => $('sm-import-file')?.click());
+  $('sm-import-file')?.addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      if ($('sm-import-text')) $('sm-import-text').value = content;
+      updateSmImportPreview();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  $('sm-import-submit')?.addEventListener('click', async () => {
+    try {
+      const text = ($('sm-import-text')?.value || '').trim();
+      const res = await API.smartMoneyImportWallets({
+        text,
+        defaultEvmChains: getSelectedImportEvmChains(),
+        defaultSound: $('sm-import-sound-select')?.value || ''
+      });
+      if ($('sm-import-text')) $('sm-import-text').value = '';
+      if ($('sm-import-sound-select')) $('sm-import-sound-select').value = '';
+      updateSmImportPreview();
+      applyStatePayload(res);
+      const sum = res.summary || {};
+      if (!sum.added && sum.skippedDuplicate > 0) {
+        toast(tr('sm.importAllDup', { dup: sum.skippedDuplicate }));
+      } else if (sum.skippedDuplicate > 0) {
+        toast(tr('sm.importSuccessDetail', { added: sum.added || 0, dup: sum.skippedDuplicate }));
+      } else {
+        toast(tr('sm.importSuccess', { added: sum.added || 0 }));
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
 
   function renderSmartMoneyStatus() {
     const st = smartMoneyState.status || {};
@@ -992,11 +1131,31 @@
     if ($('sm-wallets-count')) $('sm-wallets-count').textContent = String(wallets.length);
   }
 
-  function renderSmartMoneyWallets() {
+  function renderSmartMoneyWallets(preserveScroll = true) {
     const list = $('sm-wallets-list');
+    const moreWrap = $('sm-wallets-more');
     if (!list) return;
-    list.replaceChildren();
+    const prevScroll = preserveScroll ? list.scrollTop : 0;
+
     const wallets = settings.smartMoneyWallets || [];
+    let evmCount = 0;
+    let solCount = 0;
+    for (const w of wallets) {
+      if (SmartMoney?.CHAINS?.[w.chain]?.type === 'solana') solCount++;
+      else evmCount++;
+    }
+
+    if ($('sm-filter-all-btn')) $('sm-filter-all-btn').textContent = `${tr('sm.walletFilterAll')} (${wallets.length})`;
+    if ($('sm-filter-evm-btn')) $('sm-filter-evm-btn').textContent = `${tr('sm.walletFilterEvm')} (${evmCount})`;
+    if ($('sm-filter-sol-btn')) $('sm-filter-sol-btn').textContent = `${tr('sm.walletFilterSol')} (${solCount})`;
+    requestAnimationFrame(() => smWalletChainPill.update());
+
+    list.replaceChildren();
+    if (moreWrap) {
+      moreWrap.replaceChildren();
+      moreWrap.hidden = true;
+    }
+
     if (!wallets.length) {
       const empty = document.createElement('p');
       empty.className = 'microcopy';
@@ -1005,98 +1164,82 @@
       return;
     }
 
-    for (const wallet of wallets) {
+    const q = currentSmWalletSearch;
+    const filtered = wallets.filter(w => {
+      const isSol = SmartMoney?.CHAINS?.[w.chain]?.type === 'solana';
+      if (currentSmWalletChainFilter === 'evm' && isSol) return false;
+      if (currentSmWalletChainFilter === 'sol' && !isSol) return false;
+      if (q) {
+        const hay = `${w.label} ${w.address} ${w.chain} ${SmartMoney?.CHAINS?.[w.chain]?.name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      const empty = document.createElement('p');
+      empty.className = 'microcopy';
+      empty.textContent = tr('sm.searchEmpty');
+      list.append(empty);
+      return;
+    }
+
+    const visible = filtered.slice(0, smVisibleLimit);
+    const frag = document.createDocumentFragment();
+
+    for (const wallet of visible) {
+      const wrap = document.createElement('div');
+      wrap.className = 'sm-wallet-row-wrap';
+
       const row = document.createElement('div');
-      row.className = 'sm-wallet-row';
+      row.className = `sm-wallet-row${wallet.enabled ? '' : ' is-disabled'}`;
 
-      const meta = document.createElement('div');
-      meta.className = 'sm-wallet-meta';
-      const titleRow = document.createElement('div');
-      titleRow.className = 'sm-wallet-title';
-
-      const chainTag = document.createElement('span');
-      chainTag.className = 'sm-chain-tag';
-      chainTag.textContent = SmartMoney?.CHAINS?.[wallet.chain]?.name || wallet.chain.toUpperCase();
-
+      // 1. Remark Name (first on the line)
       const nameEl = document.createElement('strong');
       nameEl.className = 'sm-wallet-name';
       nameEl.textContent = wallet.label;
+      nameEl.title = wallet.label;
       nameEl.style.color = wallet.color;
 
-      titleRow.append(chainTag, nameEl);
+      // Chain badge
+      const chainTag = document.createElement('span');
+      chainTag.className = 'sm-chain-tag';
+      chainTag.textContent = wallet.chain === 'sol' ? 'SOL' : (SmartMoney?.CHAINS?.[wallet.chain]?.name || wallet.chain.toUpperCase());
 
+      // 2. Wallet Address
       const addrEl = document.createElement('code');
       addrEl.className = 'sm-wallet-addr';
       addrEl.textContent = SmartMoney?.shortAddress ? SmartMoney.shortAddress(wallet.address) : wallet.address;
       addrEl.title = wallet.address;
+      addrEl.addEventListener('click', () => {
+        API.writeClipboard(wallet.address).then(() => toast(tr('ca.copied'))).catch(() => {});
+      });
 
-      meta.append(titleRow, addrEl);
+      row.append(nameEl, chainTag, addrEl);
 
-      if (smEditingWalletId === wallet.id) {
-        const editBox = document.createElement('div');
-        editBox.className = 'sm-inline-edit';
-        const labelInput = document.createElement('input');
-        labelInput.type = 'text';
-        labelInput.maxLength = 24;
-        labelInput.value = wallet.label;
-        const colorInput = document.createElement('input');
-        colorInput.type = 'color';
-        colorInput.className = 'sm-color-input';
-        colorInput.value = wallet.color;
-        const saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'primary';
-        saveBtn.style.padding = '5px 10px';
-        saveBtn.style.fontSize = '11.5px';
-        saveBtn.textContent = tr('sm.saveBtn');
-        saveBtn.addEventListener('click', () => {
-          API.smartMoneyUpdateWallet({
-            id: wallet.id,
-            label: labelInput.value,
-            color: colorInput.value
-          }).then(res => {
-            smEditingWalletId = '';
-            applyStatePayload(res);
-            toast(tr('sm.updatedToast'));
-          }).catch(err => toast(err.message, true));
-        });
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'ghost-btn';
-        cancelBtn.textContent = tr('sm.cancelBtn');
-        cancelBtn.addEventListener('click', () => {
-          smEditingWalletId = '';
-          renderSmartMoneyWallets();
-        });
-        editBox.append(labelInput, colorInput, saveBtn, cancelBtn);
-        meta.append(editBox);
+      if (wallet.sound) {
+        const soundBadge = document.createElement('span');
+        soundBadge.className = 'sm-sound-badge';
+        soundBadge.textContent = `♪ ${tr(`sound.${wallet.sound}`)}`;
+        row.append(soundBadge);
       }
 
+      // 3. Edit Remark -> 4. Enable Switch -> 5. Delete Button (all on the same single row)
       const actions = document.createElement('div');
-      actions.className = 'rule-row-actions';
-
-      const colorPicker = document.createElement('input');
-      colorPicker.type = 'color';
-      colorPicker.className = 'sm-color-input';
-      colorPicker.value = wallet.color;
-      colorPicker.title = tr('sm.colorLabel');
-      colorPicker.addEventListener('change', () => {
-        API.smartMoneyUpdateWallet({ id: wallet.id, color: colorPicker.value })
-          .then(res => { applyStatePayload(res); toast(tr('sm.updatedToast')); })
-          .catch(err => toast(err.message, true));
-      });
+      actions.className = 'sm-row-actions';
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'ghost-btn';
+      editBtn.className = 'ghost-btn sm-row-edit-btn';
       editBtn.textContent = tr('sm.editBtn');
       editBtn.addEventListener('click', () => {
         smEditingWalletId = smEditingWalletId === wallet.id ? '' : wallet.id;
-        renderSmartMoneyWallets();
+        renderSmartMoneyWallets(true);
       });
 
       const toggle = document.createElement('input');
       toggle.type = 'checkbox';
+      toggle.className = 'sm-row-switch';
       toggle.setAttribute('role', 'switch');
       toggle.checked = Boolean(wallet.enabled);
       toggle.addEventListener('change', () => {
@@ -1107,19 +1250,127 @@
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'ghost-btn';
+      delBtn.className = 'ghost-btn sm-row-del-btn';
       delBtn.textContent = tr('alerts.ruleDelete');
       delBtn.addEventListener('click', () => {
+        if (smEditingWalletId === wallet.id) smEditingWalletId = '';
         API.smartMoneyDeleteWallet(wallet.id)
           .then(res => { applyStatePayload(res); toast(tr('sm.deletedToast')); })
           .catch(err => toast(err.message, true));
       });
 
-      actions.append(colorPicker, editBtn, toggle, delBtn);
-      row.append(meta, actions);
-      list.append(row);
+      actions.append(editBtn, toggle, delBtn);
+      row.append(actions);
+      wrap.append(row);
+
+      if (smEditingWalletId === wallet.id) {
+        const editBar = document.createElement('div');
+        editBar.className = 'sm-wallet-edit-bar';
+
+        const labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.maxLength = 32;
+        labelInput.value = wallet.label;
+        labelInput.placeholder = tr('sm.remarkPlaceholderShort');
+
+        const colorInput = document.createElement('input');
+        colorInput.type = 'color';
+        colorInput.className = 'sm-color-input';
+        colorInput.value = wallet.color;
+
+        const soundSelect = document.createElement('select');
+        populateSoundSelect(soundSelect, { includeDefault: true });
+        soundSelect.value = wallet.sound || '';
+        soundSelect.addEventListener('change', () => previewSoundId(soundSelect.value, { silentNone: true }));
+
+        const soundTestBtn = document.createElement('button');
+        soundTestBtn.type = 'button';
+        soundTestBtn.className = 'secondary sound-preview-btn';
+        soundTestBtn.textContent = tr('settings.soundPreview');
+        soundTestBtn.addEventListener('click', () => previewSoundId(soundSelect.value));
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'primary';
+        saveBtn.style.padding = '5px 11px';
+        saveBtn.style.fontSize = '11.5px';
+        saveBtn.textContent = tr('sm.saveBtn');
+        saveBtn.addEventListener('click', () => {
+          API.smartMoneyUpdateWallet({
+            id: wallet.id,
+            label: labelInput.value,
+            color: colorInput.value,
+            sound: soundSelect.value
+          }).then(res => {
+            smEditingWalletId = '';
+            applyStatePayload(res);
+            toast(tr('sm.updatedToast'));
+          }).catch(err => toast(err.message, true));
+        });
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'ghost-btn';
+        cancelBtn.textContent = tr('sm.cancelBtn');
+        cancelBtn.addEventListener('click', () => {
+          smEditingWalletId = '';
+          renderSmartMoneyWallets(true);
+        });
+
+        editBar.append(labelInput, colorInput, soundSelect, soundTestBtn, saveBtn, cancelBtn);
+        wrap.append(editBar);
+      }
+
+      frag.append(wrap);
+    }
+
+    list.append(frag);
+    if (preserveScroll) list.scrollTop = prevScroll;
+
+    if (moreWrap && filtered.length > smVisibleLimit) {
+      const remaining = filtered.length - smVisibleLimit;
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'secondary';
+      moreBtn.textContent = tr('sm.loadMore', { n: remaining });
+      moreBtn.addEventListener('click', () => {
+        smVisibleLimit += SM_PAGE_SIZE;
+        renderSmartMoneyWallets(true);
+      });
+
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'ghost-btn';
+      allBtn.textContent = tr('sm.showAll');
+      allBtn.addEventListener('click', () => {
+        smVisibleLimit = filtered.length;
+        renderSmartMoneyWallets(true);
+      });
+
+      moreWrap.append(moreBtn, allBtn);
+      moreWrap.hidden = false;
     }
   }
+
+  $('sm-wallet-chain-tabs')?.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentSmWalletChainFilter = btn.dataset.smChainFilter || 'all';
+      smVisibleLimit = SM_PAGE_SIZE;
+      $('sm-wallet-chain-tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      smWalletChainPill.update();
+      renderSmartMoneyWallets(false);
+    });
+  });
+
+  let smSearchTimer = 0;
+  $('sm-wallet-search')?.addEventListener('input', e => {
+    clearTimeout(smSearchTimer);
+    smSearchTimer = setTimeout(() => {
+      currentSmWalletSearch = (e.target.value || '').trim().toLowerCase();
+      smVisibleLimit = SM_PAGE_SIZE;
+      renderSmartMoneyWallets(false);
+    }, 80);
+  });
 
   function renderSmartMoneyEvents() {
     const list = $('sm-events-list');
@@ -1181,15 +1432,14 @@
       foot.className = 'news-item-foot';
       const gmgnBtn = document.createElement('button');
       gmgnBtn.type = 'button';
-      gmgnBtn.className = 'ghost-btn';
-      gmgnBtn.style.fontWeight = '700';
+      gmgnBtn.className = 'sm-btn-gmgn';
       gmgnBtn.textContent = tr('sm.openGmgn');
       gmgnBtn.addEventListener('click', () => API.openExternal(evt.gmgnUrl));
       foot.append(gmgnBtn);
 
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.className = 'ghost-btn';
+      copyBtn.className = 'sm-btn-copy-ca';
       copyBtn.textContent = tr('ca.copy');
       MotionUI.bindCopyMorph(copyBtn, () => evt.tokenAddress, text => API.writeClipboard(text), {
         getCopiedText: () => tr('ca.copied')
@@ -1212,9 +1462,10 @@
 
   function renderSmartMoney() {
     renderSmartMoneyStatus();
-    renderSmartMoneyWallets();
+    renderSmartMoneyWallets(true);
     renderSmartMoneyEvents();
     syncSmColorUi($('sm-color-input')?.value);
+    updateSmImportPreview();
   }
 
   $('sm-add-form')?.addEventListener('submit', async e => {
@@ -1224,12 +1475,14 @@
         chain: $('sm-chain-select').value,
         address: $('sm-address-input').value.trim(),
         label: $('sm-label-input').value.trim(),
-        color: $('sm-color-input').value
+        color: $('sm-color-input').value,
+        sound: $('sm-sound-select')?.value || ''
       };
       const res = await API.smartMoneyAddWallet(payload);
       const added = res.settings?.smartMoneyWallets?.[0];
       $('sm-address-input').value = '';
       $('sm-label-input').value = '';
+      if ($('sm-sound-select')) $('sm-sound-select').value = '';
       applyStatePayload(res);
       toast(tr('sm.addedToast', { name: added?.label || payload.label || '' }));
     } catch (err) {
@@ -1825,7 +2078,8 @@
   });
   API.onSmartMoneyState?.(nextSm => {
     smartMoneyState = nextSm;
-    renderSmartMoney();
+    renderSmartMoneyStatus();
+    renderSmartMoneyEvents();
   });
   API.onVisibilityChanged?.(({ visible }) => {
     windowVisible = Boolean(visible);

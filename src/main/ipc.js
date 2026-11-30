@@ -260,10 +260,56 @@ function registerIpc({
     if (current.some(w => w.chain === wallet.chain && w.address === wallet.address)) {
       throw new Error('该链上的此钱包地址已在监控名单中');
     }
-    if (current.length >= 40) {
-      throw new Error('最多支持监控 40 个聪明钱地址');
+    if (current.length >= smartMoneyCore.MAX_WALLETS) {
+      throw new Error(`最多支持监控 ${smartMoneyCore.MAX_WALLETS} 个聪明钱地址`);
     }
     return applySettingsPatch({ smartMoneyWallets: [wallet, ...current] });
+  });
+
+  ipcMain.handle('smart-money:import-wallets', (_event, payload) => {
+    const text = String(payload?.text || '');
+    if (!text.trim()) throw new Error('请粘贴 GMGN 导出的 JSON 或地址列表');
+    const parsed = smartMoneyCore.parseWalletImport(text, {
+      defaultEvmChains: payload?.defaultEvmChains,
+      defaultSound: payload?.defaultSound,
+      colorMode: payload?.colorMode === 'fixed' ? 'fixed' : 'auto',
+      color: payload?.color
+    });
+    if (!parsed.wallets.length) {
+      throw new Error('未识别到有效的 EVM (0x...) 或 Solana 钱包地址');
+    }
+    const s = getSettings();
+    const current = smartMoneyCore.sanitizeWallets(s.smartMoneyWallets);
+    const existingKeys = new Set(current.map(w => `${w.chain}:${w.address}`));
+    const toAdd = [];
+    let skippedDuplicate = parsed.skippedDuplicate;
+    let truncated = 0;
+    for (const w of parsed.wallets) {
+      const key = `${w.chain}:${w.address}`;
+      if (existingKeys.has(key)) {
+        skippedDuplicate++;
+        continue;
+      }
+      if (current.length + toAdd.length >= smartMoneyCore.MAX_WALLETS) {
+        truncated++;
+        continue;
+      }
+      existingKeys.add(key);
+      toAdd.push(w);
+    }
+    const nextState = toAdd.length
+      ? applySettingsPatch({ smartMoneyWallets: [...toAdd, ...current] })
+      : buildStatePayload();
+    return {
+      ...nextState,
+      summary: {
+        added: toAdd.length,
+        skippedDuplicate,
+        skippedInvalid: parsed.skippedInvalid,
+        truncated,
+        total: current.length + toAdd.length
+      }
+    };
   });
 
   ipcMain.handle('smart-money:update-wallet', (_event, payload) => {
@@ -278,7 +324,8 @@ function registerIpc({
         ...w,
         ...(payload.label !== undefined ? { label: payload.label } : {}),
         ...(payload.color !== undefined ? { color: payload.color } : {}),
-        ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {})
+        ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {}),
+        ...(payload.sound !== undefined ? { sound: payload.sound } : {})
       }) || w;
     });
     if (!found) throw new Error('未找到目标钱包');

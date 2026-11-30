@@ -11,7 +11,7 @@ const WALLET = '0x1111111111111111111111111111111111111111';
 const ROUTER = '0x2222222222222222222222222222222222222222';
 const TOKEN = '0x3333333333333333333333333333333333333333';
 
-test('smart-money-service: emitSampleEvent preserves custom wallet remark, color, and GMGN URL', t => {
+test('smart-money-service: emitSampleEvent preserves custom wallet remark, color, sound, and GMGN URL', t => {
   const service = createSmartMoneyService({
     historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
     offlineMode: true,
@@ -23,6 +23,7 @@ test('smart-money-service: emitSampleEvent preserves custom wallet remark, color
         address: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin',
         label: '麻吉大哥',
         color: '#2563eb',
+        sound: 'bell',
         enabled: true
       }]
     })
@@ -36,6 +37,7 @@ test('smart-money-service: emitSampleEvent preserves custom wallet remark, color
   assert.equal(emitted.length, 1);
   assert.equal(sample.walletLabel, '麻吉大哥');
   assert.equal(sample.walletColor, '#2563eb');
+  assert.equal(sample.walletSound, 'bell');
   assert.equal(sample.chain, 'sol');
   assert.equal(sample.chainName, 'Solana');
   assert.ok(sample.gmgnUrl.startsWith('https://gmgn.ai/sol/token/'));
@@ -165,4 +167,45 @@ test('smart-money-service: processes EVM WS swap log once, enriches token metada
 
   service.stop();
   assert.equal(sockets[0].readyState, 3);
+});
+
+test('smart-money-service: chunks >100 EVM wallet subscriptions without hitting RPC topic limits', async t => {
+  const sent = [];
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      queueMicrotask(() => this.emit('open'));
+    }
+    send(payload) { sent.push(JSON.parse(payload)); }
+    terminate() { this.readyState = 3; }
+  }
+
+  const wallets = Array.from({ length: 120 }, (_, i) => ({
+    id: `w-${i}`,
+    chain: 'bsc',
+    address: '0x' + (i + 5000).toString(16).padStart(40, '0'),
+    label: `W${i}`,
+    color: '#e11d48',
+    sound: 'fanfare',
+    enabled: true
+  }));
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: FakeWs,
+    getSettings: () => ({ smartMoneyEnabled: true, smartMoneyWallets: wallets })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 20));
+  const subs = sent.filter(m => m.method === 'eth_subscribe');
+  // 120 wallets -> 2 chunks (100 + 20) x 2 directions (in + out) = 4 subscriptions
+  assert.equal(subs.length, 4);
+  assert.equal(subs[0].params[1].topics[2].length, 100);
+  assert.equal(subs[2].params[1].topics[2].length, 20);
 });

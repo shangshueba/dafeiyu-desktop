@@ -64,6 +64,14 @@
     '#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#181c24'
   ]);
 
+  const MAX_WALLETS = 1000;
+  const EVM_CHAIN_IDS = Object.freeze(['bsc', 'eth', 'base', 'arbitrum']);
+  const VALID_WALLET_SOUNDS = Object.freeze(new Set([
+    'chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren',
+    'bell', 'cash', 'harp', 'arcade', 'laser', 'sonar', 'woodblock', 'piano',
+    'whistle', 'gong', 'drop', 'fanfare', 'none'
+  ]));
+
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
   const WITHDRAWAL_TOPIC = '0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65';
   const DEPOSIT_TOPIC = '0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c';
@@ -174,20 +182,27 @@
     return fallback;
   }
 
+  function sanitizeWalletSound(sound) {
+    const s = String(sound || '').trim().toLowerCase();
+    if (!s || !VALID_WALLET_SOUNDS.has(s)) return '';
+    return s;
+  }
+
   function sanitizeWallet(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const chain = String(raw.chain || '').trim().toLowerCase();
     if (!CHAINS[chain]) return null;
     const address = canonicalAddress(chain, raw.address);
     if (!isValidAddress(chain, address)) return null;
-    const rawLabel = String(raw.label || '').trim().slice(0, 24);
+    const rawLabel = String(raw.label || '').trim().slice(0, 32);
     const label = rawLabel || shortAddress(address);
     const color = sanitizeColor(raw.color, PRESET_COLORS[0]);
     const enabled = raw.enabled === undefined ? true : Boolean(raw.enabled);
+    const sound = sanitizeWalletSound(raw.sound);
     const id = typeof raw.id === 'string' && /^[A-Za-z0-9:_-]{3,90}$/.test(raw.id)
       ? raw.id
       : `sm-${chain}-${address}`;
-    return { id, chain, address, label, color, enabled };
+    return { id, chain, address, label, color, enabled, sound };
   }
 
   function sanitizeWallets(list) {
@@ -201,9 +216,199 @@
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(w);
-      if (out.length >= 40) break;
+      if (out.length >= MAX_WALLETS) break;
     }
     return out;
+  }
+
+  function normalizeChainAlias(rawChain) {
+    const s = String(rawChain || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s === 'bsc' || s === 'bnb' || s === 'binance') return 'bsc';
+    if (s === 'eth' || s === 'ethereum') return 'eth';
+    if (s === 'base') return 'base';
+    if (s === 'arb' || s === 'arbitrum' || s === 'arbitrum-one') return 'arbitrum';
+    if (s === 'sol' || s === 'solana') return 'sol';
+    return '';
+  }
+
+  function stripQuotes(str) {
+    const s = String(str || '').trim();
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      return s.slice(1, -1).trim();
+    }
+    return s;
+  }
+
+  function parseWalletImport(rawText, options = {}) {
+    const trimmed = String(rawText || '').trim();
+    if (!trimmed) {
+      return { wallets: [], skippedInvalid: 0, skippedDuplicate: 0, evmCount: 0, solCount: 0 };
+    }
+
+    const evmChainsRaw = Array.isArray(options.defaultEvmChains)
+      ? options.defaultEvmChains.map(c => normalizeChainAlias(c)).filter(c => EVM_CHAIN_IDS.includes(c))
+      : [];
+    const defaultEvmChains = evmChainsRaw.length ? [...new Set(evmChainsRaw)] : ['bsc'];
+    const defaultSound = sanitizeWalletSound(options.defaultSound);
+    const colorMode = options.colorMode === 'fixed' ? 'fixed' : 'auto';
+    const fixedColor = sanitizeColor(options.color, PRESET_COLORS[0]);
+
+    const rawEntries = [];
+    let skippedInvalid = 0;
+    let jsonParsed = false;
+
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      let data = null;
+      try {
+        data = JSON.parse(trimmed);
+        jsonParsed = true;
+      } catch {
+        try {
+          data = JSON.parse(trimmed.replace(/,\s*([}\]])/g, '$1'));
+          jsonParsed = true;
+        } catch {
+          jsonParsed = false;
+        }
+      }
+
+      if (jsonParsed && data && typeof data === 'object') {
+        let arr = null;
+        if (Array.isArray(data)) arr = data;
+        else if (Array.isArray(data.wallets)) arr = data.wallets;
+        else if (Array.isArray(data.data)) arr = data.data;
+        else if (Array.isArray(data.list)) arr = data.list;
+        else if (Array.isArray(data.items)) arr = data.items;
+        else if (data.address || data.trackedWalletAddress || data.walletAddress || data.wallet) arr = [data];
+
+        if (arr) {
+          for (const entry of arr) {
+            if (typeof entry === 'string') {
+              rawEntries.push({ addr: entry.trim(), label: '', chain: '', color: '', sound: '', enabled: true });
+              continue;
+            }
+            if (!entry || typeof entry !== 'object') {
+              skippedInvalid++;
+              continue;
+            }
+            const addr = String(entry.address || entry.trackedWalletAddress || entry.walletAddress || entry.wallet || '').trim();
+            const emoji = typeof entry.emoji === 'string' ? entry.emoji.trim() : '';
+            const baseName = String(entry.name || entry.label || entry.remark || entry.alias || entry.note || '').trim();
+            const label = emoji && baseName && !baseName.startsWith(emoji)
+              ? `${emoji} ${baseName}`
+              : (baseName || emoji);
+            const explicitChain = normalizeChainAlias(entry.chain || entry.network || '');
+            rawEntries.push({
+              addr,
+              label,
+              chain: explicitChain,
+              color: entry.color,
+              sound: entry.sound,
+              enabled: entry.enabled
+            });
+          }
+        }
+      }
+    }
+
+    if (!jsonParsed) {
+      const lines = trimmed.split(/\r?\n/);
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+        if (/^(address|wallet|chain)\s*[,;\t]/i.test(line)) continue;
+
+        let addr = '';
+        let label = '';
+        let explicitChain = '';
+
+        // Handle explicit chain prefixes like bsc:0x...,Name or sol:Addr:Name
+        const parts = line
+          .split(/[:：\t,;]+/)
+          .map(stripQuotes)
+          .filter(Boolean);
+
+        if (parts.length >= 2 && normalizeChainAlias(parts[0]) && (isValidAddress('bsc', parts[1]) || isValidAddress('sol', parts[1]))) {
+          explicitChain = normalizeChainAlias(parts[0]);
+          addr = parts[1];
+          label = parts.slice(2).join(' ').trim();
+        } else if (parts.length >= 2) {
+          const addrIdx = parts.findIndex(p => isValidAddress('bsc', p) || isValidAddress('sol', p));
+          if (addrIdx !== -1) {
+            addr = parts[addrIdx];
+            label = parts.filter((_, idx) => idx !== addrIdx).join(' ').trim();
+          }
+        }
+
+        if (!addr) {
+          const tokens = line.split(/\s+/).map(stripQuotes).filter(Boolean);
+          const addrIdx = tokens.findIndex(t => isValidAddress('bsc', t) || isValidAddress('sol', t));
+          if (addrIdx !== -1) {
+            addr = tokens[addrIdx];
+            label = tokens.filter((_, idx) => idx !== addrIdx).join(' ').trim();
+          }
+        }
+
+        if (!addr) {
+          skippedInvalid++;
+          continue;
+        }
+        rawEntries.push({ addr, label, chain: explicitChain, color: '', sound: '', enabled: true });
+      }
+    }
+
+    const seen = new Set();
+    const wallets = [];
+    let skippedDuplicate = 0;
+    let evmCount = 0;
+    let solCount = 0;
+    let colorIndex = 0;
+
+    for (const item of rawEntries) {
+      let targetChains = null;
+      if (isValidAddress('sol', item.addr)) {
+        targetChains = ['sol'];
+      } else if (isValidAddress('bsc', item.addr)) {
+        targetChains = item.chain && CHAINS[item.chain]?.type === 'evm'
+          ? [item.chain]
+          : defaultEvmChains;
+      } else {
+        skippedInvalid++;
+        continue;
+      }
+
+      const validEntryColor = item.color && /^#[0-9a-fA-F]{6}$/.test(String(item.color).trim())
+        ? sanitizeColor(item.color)
+        : '';
+      const chosenColor = validEntryColor || (colorMode === 'fixed' ? fixedColor : PRESET_COLORS[colorIndex++ % PRESET_COLORS.length]);
+      const chosenSound = sanitizeWalletSound(item.sound) || defaultSound;
+
+      for (const chain of targetChains) {
+        const canon = canonicalAddress(chain, item.addr);
+        const key = `${chain}:${canon}`;
+        if (seen.has(key)) {
+          skippedDuplicate++;
+          continue;
+        }
+        seen.add(key);
+        const w = sanitizeWallet({
+          chain,
+          address: canon,
+          label: item.label,
+          color: chosenColor,
+          enabled: item.enabled,
+          sound: chosenSound
+        });
+        if (!w) continue;
+        wallets.push(w);
+        if (CHAINS[chain].type === 'solana') solCount++;
+        else evmCount++;
+        if (wallets.length >= MAX_WALLETS) break;
+      }
+      if (wallets.length >= MAX_WALLETS) break;
+    }
+
+    return { wallets, skippedInvalid, skippedDuplicate, evmCount, solCount };
   }
 
   function gmgnTokenUrl(chain, tokenAddress) {
@@ -533,6 +738,9 @@
   const api = {
     CHAINS,
     PRESET_COLORS,
+    MAX_WALLETS,
+    EVM_CHAIN_IDS,
+    VALID_WALLET_SOUNDS,
     TRANSFER_TOPIC,
     WITHDRAWAL_TOPIC,
     DEPOSIT_TOPIC,
@@ -544,8 +752,11 @@
     padAddressTopic,
     topicToAddress,
     sanitizeColor,
+    sanitizeWalletSound,
     sanitizeWallet,
     sanitizeWallets,
+    normalizeChainAlias,
+    parseWalletImport,
     gmgnTokenUrl,
     txExplorerUrl,
     formatTokenAmount,

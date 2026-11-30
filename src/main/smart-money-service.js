@@ -5,10 +5,13 @@ const caCore = require('../shared/ca-core');
 const smartMoneyCore = require('../shared/smart-money-core');
 
 const DEXSCREENER_TOKEN_URL = 'https://api.dexscreener.com/latest/dex/tokens/';
-const MAX_EVENTS = 120;
-const MAX_SEEN_TX = 1500;
+const MAX_EVENTS = 200;
+const MAX_SEEN_TX = 4000;
 const META_TTL_MS = 5 * 60 * 1000;
 const PERSIST_DEBOUNCE_MS = 1500;
+const EVM_TOPIC_CHUNK_SIZE = 100;
+const SOL_SUB_BATCH_SIZE = 15;
+const SOL_SUB_BATCH_DELAY_MS = 250;
 
 function decodeAbiString(hex) {
   if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) return '';
@@ -285,6 +288,7 @@ function createSmartMoneyService({
       walletAddress: wallet.address,
       walletLabel: wallet.label,
       walletColor: wallet.color,
+      walletSound: wallet.sound || '',
       tokenAddress: swap.tokenAddress,
       tokenSymbol: meta?.symbol || smartMoneyCore.shortAddress(swap.tokenAddress),
       tokenName: meta?.name || '',
@@ -326,11 +330,12 @@ function createSmartMoneyService({
       ]);
       if (!running || !receipt) return;
 
-      const latestWallets = getEnabledWallets().filter(w => w.chain === chain);
+      const walletMap = chainWatchers.get(chain)?.walletMap;
+      const latestWallets = walletMap ? null : getEnabledWallets().filter(w => w.chain === chain);
       for (const addr of targets) {
         const key = `${chain}:${txHash.toLowerCase()}:${addr}`;
         recordSeen(key);
-        const wallet = latestWallets.find(w => w.address === addr);
+        const wallet = walletMap ? walletMap.get(addr) : latestWallets.find(w => w.address === addr);
         if (!wallet) continue;
         const swap = smartMoneyCore.parseEvmReceiptSwap({ chain, walletAddress: addr, tx, receipt });
         if (!swap) continue;
@@ -379,7 +384,8 @@ function createSmartMoneyService({
         return;
       }
 
-      const wallet = getEnabledWallets().find(w => w.chain === 'sol' && w.address === walletAddr);
+      const wallet = chainWatchers.get('sol')?.walletMap?.get(walletAddr)
+        || getEnabledWallets().find(w => w.chain === 'sol' && w.address === walletAddr);
       if (!wallet) return;
 
       const swap = smartMoneyCore.parseSolanaTxSwap({ walletAddress: walletAddr, tx, signature });
@@ -400,8 +406,10 @@ function createSmartMoneyService({
     const w = chainWatchers.get(chain);
     if (!w) return;
     clearTimeout(w.reconnectTimer);
+    clearTimeout(w.subTimer);
     clearInterval(w.pingTimer);
     w.reconnectTimer = null;
+    w.subTimer = null;
     w.pingTimer = null;
     if (w.ws) {
       const sock = w.ws;
@@ -431,8 +439,10 @@ function createSmartMoneyService({
     if (w.ws && (w.ws.readyState === WebSocketClass.OPEN || w.ws.readyState === WebSocketClass.CONNECTING)) return;
 
     clearTimeout(w.reconnectTimer);
+    clearTimeout(w.subTimer);
     clearInterval(w.pingTimer);
     w.reconnectTimer = null;
+    w.subTimer = null;
     w.pingTimer = null;
 
     const info = smartMoneyCore.CHAINS[chain];
@@ -454,6 +464,7 @@ function createSmartMoneyService({
     }
     w.ws = socket;
     w.subToWallet.clear();
+    w.pendingSolSubs.clear();
 
     socket.on('open', () => {
       if (w.ws !== socket || !running) return;
@@ -463,43 +474,55 @@ function createSmartMoneyService({
 
       if (info.type === 'evm') {
         const topics = w.wallets.map(item => smartMoneyCore.padAddressTopic(item.address)).filter(Boolean);
-        if (topics.length) {
+        for (let i = 0; i < topics.length; i += EVM_TOPIC_CHUNK_SIZE) {
+          const chunk = topics.slice(i, i + EVM_TOPIC_CHUNK_SIZE);
+          const chunkIdx = Math.floor(i / EVM_TOPIC_CHUNK_SIZE);
           try {
             socket.send(JSON.stringify({
               jsonrpc: '2.0',
-              id: 1,
+              id: chunkIdx * 2 + 1,
               method: 'eth_subscribe',
-              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, null, topics] }]
+              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, null, chunk] }]
             }));
             socket.send(JSON.stringify({
               jsonrpc: '2.0',
-              id: 2,
+              id: chunkIdx * 2 + 2,
               method: 'eth_subscribe',
-              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, topics, null] }]
+              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, chunk, null] }]
             }));
           } catch {}
         }
         w.pingTimer = setInterval(() => {
           if (socket.readyState === WebSocketClass.OPEN) {
-            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'eth_blockNumber', params: [] })); } catch {}
+            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 9999, method: 'eth_blockNumber', params: [] })); } catch {}
           }
         }, 45000);
       } else {
-        w.wallets.forEach((item, idx) => {
-          const reqId = 100 + idx;
-          w.pendingSolSubs.set(reqId, item.address);
-          try {
-            socket.send(JSON.stringify({
-              jsonrpc: '2.0',
-              id: reqId,
-              method: 'logsSubscribe',
-              params: [{ mentions: [item.address] }, { commitment: 'confirmed' }]
-            }));
-          } catch {}
-        });
+        const sendSolBatch = offset => {
+          w.subTimer = null;
+          if (w.ws !== socket || !running || socket.readyState !== WebSocketClass.OPEN) return;
+          const end = Math.min(offset + SOL_SUB_BATCH_SIZE, w.wallets.length);
+          for (let idx = offset; idx < end; idx++) {
+            const item = w.wallets[idx];
+            const reqId = 100 + idx;
+            w.pendingSolSubs.set(reqId, item.address);
+            try {
+              socket.send(JSON.stringify({
+                jsonrpc: '2.0',
+                id: reqId,
+                method: 'logsSubscribe',
+                params: [{ mentions: [item.address] }, { commitment: 'confirmed' }]
+              }));
+            } catch {}
+          }
+          if (end < w.wallets.length) {
+            w.subTimer = setTimeout(() => sendSolBatch(end), SOL_SUB_BATCH_DELAY_MS);
+          }
+        };
+        sendSolBatch(0);
         w.pingTimer = setInterval(() => {
           if (socket.readyState === WebSocketClass.OPEN) {
-            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 999, method: 'getHealth' })); } catch {}
+            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 99999, method: 'getHealth' })); } catch {}
           }
         }, 30000);
       }
@@ -519,10 +542,10 @@ function createSmartMoneyService({
           const log = msg.params.result;
           const from = smartMoneyCore.topicToAddress(log.topics?.[1]);
           const to = smartMoneyCore.topicToAddress(log.topics?.[2]);
-          const watchedSet = new Set(w.wallets.map(x => x.address));
+          const walletMap = w.walletMap;
           const matched = [];
-          if (from && watchedSet.has(from)) matched.push(from);
-          if (to && watchedSet.has(to) && to !== from) matched.push(to);
+          if (from && walletMap.has(from)) matched.push(from);
+          if (to && walletMap.has(to) && to !== from) matched.push(to);
           if (matched.length && log.transactionHash) {
             processEvmTx(chain, log.transactionHash, matched).catch(() => {});
           }
@@ -556,7 +579,9 @@ function createSmartMoneyService({
     socket.on('close', () => {
       if (w.ws !== socket) return;
       w.ws = null;
+      clearTimeout(w.subTimer);
       clearInterval(w.pingTimer);
+      w.subTimer = null;
       w.pingTimer = null;
       w.status = 'disconnected';
       emitStateIfChanged();
@@ -591,9 +616,11 @@ function createSmartMoneyService({
 
     for (const [chain, wallets] of grouped.entries()) {
       const addrsSig = wallets.map(w => w.address).sort().join(',');
+      const walletMap = new Map(wallets.map(x => [x.address, x]));
       const existing = chainWatchers.get(chain);
       if (existing && existing.addrsSig === addrsSig) {
         existing.wallets = wallets;
+        existing.walletMap = walletMap;
         continue;
       }
       if (existing) destroyWatcher(chain);
@@ -602,7 +629,9 @@ function createSmartMoneyService({
         status: 'disconnected',
         addrsSig,
         wallets,
+        walletMap,
         reconnectTimer: null,
+        subTimer: null,
         pingTimer: null,
         attempt: 0,
         subToWallet: new Map(),
@@ -683,6 +712,7 @@ function createSmartMoneyService({
       walletAddress: chosen.address,
       walletLabel: chosen.label,
       walletColor: chosen.color,
+      walletSound: chosen.sound || '',
       tokenAddress,
       tokenSymbol: isSol ? 'JUP' : 'CAKE',
       tokenName: isSol ? 'Jupiter' : 'PancakeSwap',

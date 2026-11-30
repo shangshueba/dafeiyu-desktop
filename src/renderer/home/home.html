@@ -405,41 +405,75 @@
 
       <div class="two-col-grid">
         <div class="card">
-          <h3 data-i18n="sm.addTitle">添加聪明钱钱包</h3>
-          <form id="sm-add-form" class="sm-add-form" autocomplete="off">
-            <div class="form-grid-2">
-              <label><span data-i18n="sm.chainLabel">公链网络</span>
-                <select id="sm-chain-select">
-                  <option value="bsc">BSC</option>
-                  <option value="sol">Solana</option>
-                  <option value="eth">Ethereum</option>
-                  <option value="base">Base</option>
-                  <option value="arbitrum">Arbitrum</option>
-                </select>
-              </label>
-              <label><span data-i18n="sm.remarkLabel">备注名字</span>
-                <input id="sm-label-input" maxlength="24" data-i18n-placeholder="sm.remarkPh" placeholder="如：麻吉大哥、SOL榜一">
-              </label>
+          <div class="section-head-inline">
+            <h3 data-i18n="sm.addTitle">添加聪明钱钱包</h3>
+            <div class="segmented-tabs" id="sm-add-mode-tabs">
+              <button type="button" class="active" data-sm-add-mode="single" data-i18n="sm.modeSingle">单个添加</button>
+              <button type="button" data-sm-add-mode="import" data-i18n="sm.modeImport">一键导入 GMGN</button>
             </div>
-            <label class="setting-block"><span data-i18n="sm.addressLabel">钱包地址（支持自动识别）</span>
-              <input id="sm-address-input" spellcheck="false" data-i18n-placeholder="sm.addressPh" placeholder="粘贴 0x... (BSC/ETH/Base/Arbitrum) 或 Solana 地址">
-            </label>
-            <div class="setting-block">
-              <span class="sm-color-label" data-i18n="sm.colorLabel">名字字体颜色</span>
-              <div class="sm-color-bar">
-                <div id="sm-color-swatches" class="sm-color-swatches"></div>
-                <input id="sm-color-input" type="color" class="sm-color-input" value="#e11d48" aria-label="Color">
-                <span id="sm-color-preview" class="sm-color-preview" data-i18n="sm.colorPreviewSample">示例聪明钱</span>
+          </div>
+
+          <div id="sm-single-panel">
+            <form id="sm-add-form" class="sm-add-form" autocomplete="off">
+              <div class="form-grid-2">
+                <label><span data-i18n="sm.chainLabel">公链网络</span>
+                  <select id="sm-chain-select">
+                    <option value="bsc">BSC</option>
+                    <option value="sol">Solana</option>
+                    <option value="eth">Ethereum</option>
+                    <option value="base">Base</option>
+                    <option value="arbitrum">Arbitrum</option>
+                  </select>
+                </label>
+                <label><span data-i18n="sm.remarkLabel">备注名字</span>
+                  <input id="sm-label-input" maxlength="32" data-i18n-placeholder="sm.remarkPh" placeholder="如：麻吉大哥、SOL榜一">
+                </label>
+              </div>
+              <label class="setting-block"><span data-i18n="sm.addressLabel">钱包地址（支持自动识别）</span>
+                <input id="sm-address-input" spellcheck="false" data-i18n-placeholder="sm.addressPh" placeholder="粘贴 0x... (BSC/ETH/Base/Arbitrum) 或 Solana 地址">
+              </label>
+              <div class="setting-block">
+                <span class="sm-color-label" data-i18n="sm.colorLabel">名字字体颜色</span>
+                <div class="sm-color-bar">
+                  <div id="sm-color-swatches" class="sm-color-swatches"></div>
+                  <input id="sm-color-input" type="color" class="sm-color-input" value="#e11d48" aria-label="Color">
+                  <span id="sm-color-preview" class="sm-color-preview" data-i18n="sm.colorPreviewSample">示例聪明钱</span>
+                </div>
+              </div>
+              <div class="sound-picker-block">
+                <label for="sm-sound-select" data-i18n="sm.walletSoundLabel">单独提醒音效（可选）</label>
+                <div class="sound-picker-row">
+                  <select id="sm-sound-select"></select>
+                  <button type="button" id="sm-sound-preview-btn" class="secondary sound-preview-btn" data-i18n="settings.soundPreview">试听</button>
+                </div>
+              </div>
+              <button type="submit" id="sm-add-btn" class="primary magnetic-btn" data-i18n="sm.addBtn">添加到监控名单</button>
+            </form>
+          </div>
+
+          <div id="sm-import-panel" class="sm-import-panel" hidden>
+            <div class="sm-import-top-row">
+              <input id="sm-import-file" type="file" accept=".json,.txt,.csv" hidden>
+              <button type="button" id="sm-import-file-btn" class="secondary" data-i18n="sm.importFileBtn">选择 GMGN 导出文件 (.json / .txt)</button>
+              <span id="sm-import-preview" class="microcopy" data-i18n="sm.importPreviewEmpty">支持 GMGN 一键导出 JSON 与文本格式，自动区分 EVM / Solana</span>
+            </div>
+            <textarea id="sm-import-text" rows="5" spellcheck="false" data-i18n-placeholder="sm.importPastePh" placeholder="粘贴 GMGN 导出的 JSON 数组，或每行一个 地址:备注 / 地址,备注…"></textarea>
+            <div class="sm-import-chains" id="sm-import-evm-chains">
+              <span class="sm-import-chains-label" data-i18n="sm.importEvmChains">EVM 地址导入到链</span>
+              <label><input type="checkbox" value="bsc" checked><span>BSC</span></label>
+              <label><input type="checkbox" value="eth"><span>ETH</span></label>
+              <label><input type="checkbox" value="base"><span>Base</span></label>
+              <label><input type="checkbox" value="arbitrum"><span>Arbitrum</span></label>
+            </div>
+            <div class="sound-picker-block">
+              <label for="sm-import-sound-select" data-i18n="sm.importSoundLabel">导入地址音效</label>
+              <div class="sound-picker-row">
+                <select id="sm-import-sound-select"></select>
+                <button type="button" id="sm-import-sound-preview" class="secondary sound-preview-btn" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>
-            <button type="submit" id="sm-add-btn" class="primary magnetic-btn" data-i18n="sm.addBtn">添加到监控名单</button>
-          </form>
-
-          <div class="section-head-inline" style="margin-top:18px">
-            <h3 data-i18n="sm.walletsTitle">已监控名单</h3>
-            <span class="soft-tag" id="sm-wallets-count">0</span>
+            <button type="button" id="sm-import-submit" class="primary magnetic-btn" data-i18n="sm.importBtn">一键导入名单</button>
           </div>
-          <div id="sm-wallets-list" class="rules-list"></div>
         </div>
 
         <div class="card">
@@ -454,6 +488,23 @@
           </div>
           <div id="sm-events-list" class="news-list"></div>
         </div>
+      </div>
+
+      <div class="card sm-watchlist-card">
+        <div class="sm-watchlist-header">
+          <div class="sm-watchlist-title">
+            <h3 data-i18n="sm.walletsTitle">已监控名单</h3>
+            <span class="soft-tag" id="sm-wallets-count">0</span>
+          </div>
+          <div class="pill-filter-row" id="sm-wallet-chain-tabs">
+            <button type="button" class="filter-pill active" data-sm-chain-filter="all" id="sm-filter-all-btn">全部</button>
+            <button type="button" class="filter-pill" data-sm-chain-filter="evm" id="sm-filter-evm-btn">EVM</button>
+            <button type="button" class="filter-pill" data-sm-chain-filter="sol" id="sm-filter-sol-btn">SOL</button>
+          </div>
+          <input type="search" id="sm-wallet-search" class="sm-wallet-search" data-i18n-placeholder="sm.searchPh" placeholder="搜索备注名或地址…">
+        </div>
+        <div id="sm-wallets-list" class="sm-wallets-list"></div>
+        <div id="sm-wallets-more" class="sm-wallets-more" hidden></div>
       </div>
     </section>
 
@@ -771,68 +822,28 @@
             <div class="sound-picker-block">
               <label for="sound-tweet-select" data-i18n="settings.tweetSound">推文监控提示音（CZ / 何一 / 马斯克）</label>
               <div class="sound-picker-row">
-                <select id="sound-tweet-select" data-setting="tweetSound">
-                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
-                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
-                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
-                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
-                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
-                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
-                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
-                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
-                  <option value="none" data-i18n="sound.none">静音（不响）</option>
-                </select>
+                <select id="sound-tweet-select" data-setting="tweetSound"></select>
                 <button type="button" class="secondary sound-preview-btn" data-sound-preview="tweetSound" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>
             <div class="sound-picker-block">
               <label for="sound-news-select" data-i18n="settings.newsSound">方程式快讯提示音</label>
               <div class="sound-picker-row">
-                <select id="sound-news-select" data-setting="newsSound">
-                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
-                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
-                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
-                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
-                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
-                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
-                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
-                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
-                  <option value="none" data-i18n="sound.none">静音（不响）</option>
-                </select>
+                <select id="sound-news-select" data-setting="newsSound"></select>
                 <button type="button" class="secondary sound-preview-btn" data-sound-preview="newsSound" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>
             <div class="sound-picker-block">
               <label for="sound-alert-select" data-i18n="settings.priceAlertSound">行情与其他推送音（盯盘 / CA）</label>
               <div class="sound-picker-row">
-                <select id="sound-alert-select" data-setting="alertSound">
-                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
-                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
-                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
-                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
-                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
-                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
-                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
-                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
-                  <option value="none" data-i18n="sound.none">静音（不响）</option>
-                </select>
+                <select id="sound-alert-select" data-setting="alertSound"></select>
                 <button type="button" class="secondary sound-preview-btn" data-sound-preview="alertSound" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>
             <div class="sound-picker-block">
               <label for="sound-sm-select" data-i18n="settings.smartMoneySound">聪明钱交易提示音</label>
               <div class="sound-picker-row">
-                <select id="sound-sm-select" data-setting="smartMoneySound">
-                  <option value="siren" data-i18n="sound.siren">重磅三连</option>
-                  <option value="radar" data-i18n="sound.radar">急报雷达</option>
-                  <option value="coin" data-i18n="sound.coin">落袋金币</option>
-                  <option value="chime" data-i18n="sound.chime">清脆双音</option>
-                  <option value="crystal" data-i18n="sound.crystal">水晶铃铛</option>
-                  <option value="bubble" data-i18n="sound.bubble">泡泡啵啵</option>
-                  <option value="marimba" data-i18n="sound.marimba">轻快木琴</option>
-                  <option value="pulse" data-i18n="sound.pulse">电报滴答</option>
-                  <option value="none" data-i18n="sound.none">静音（不响）</option>
-                </select>
+                <select id="sound-sm-select" data-setting="smartMoneySound"></select>
                 <button type="button" class="secondary sound-preview-btn" data-sound-preview="smartMoneySound" data-i18n="settings.soundPreview">试听</button>
               </div>
             </div>

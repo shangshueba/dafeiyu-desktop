@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('DafeiyuHomeAPI', {
   priceDemoAlert: direction => ipcRenderer.invoke('price:demo-alert', direction),
 
   smartMoneyAddWallet: wallet => ipcRenderer.invoke('smart-money:add-wallet', wallet),
+  smartMoneyImportWallets: payload => ipcRenderer.invoke('smart-money:import-wallets', payload),
   smartMoneyUpdateWallet: payload => ipcRenderer.invoke('smart-money:update-wallet', payload),
   smartMoneyDeleteWallet: id => ipcRenderer.invoke('smart-money:delete-wallet', id),
   smartMoneyClearEvents: () => ipcRenderer.invoke('smart-money:clear-events'),
