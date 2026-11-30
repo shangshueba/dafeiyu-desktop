@@ -16,9 +16,13 @@ permissions:
 
 jobs:
   build-mac:
-    name: Build macOS (arm64 + x64)
+    name: Build macOS (${{ matrix.arch }})
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,29 +70,32 @@ jobs:
 
       - name: Build macOS DMG & ZIP
         env:
+          DEBUG: 'electron-notarize*'
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npm run dist:mac
+        run: npm run dist:mac -- --${{ matrix.arch }}
 
       - name: Verify Apple signature and notarization
         run: |
           set -euo pipefail
-          for app in "dist/mac-arm64/大肥鱼.app" "dist/mac/大肥鱼.app"; do
-            echo "=== Checking $app ==="
-            codesign --verify --deep --strict --verbose=2 "$app"
-            xcrun stapler validate "$app"
-            spctl --assess --type execute --verbose=4 "$app"
-          done
+          APP_PATH="dist/mac/大肥鱼.app"
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            APP_PATH="dist/mac-arm64/大肥鱼.app"
+          fi
+          echo "=== Checking $APP_PATH ==="
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          xcrun stapler validate "$APP_PATH"
+          spctl --assess --type execute --verbose=4 "$APP_PATH"
 
       - name: Upload macOS installers
         uses: actions/upload-artifact@v4
         with:
-          name: macos-dist
+          name: macos-dist-${{ matrix.arch }}
           if-no-files-found: error
           path: |
-            dist/dafeiyu-*-mac-*.dmg
-            dist/dafeiyu-*-mac-*.zip
+            dist/dafeiyu-*-mac-${{ matrix.arch }}.dmg
+            dist/dafeiyu-*-mac-${{ matrix.arch }}.zip
 
       - name: Clean up signing keychain
         if: always()
