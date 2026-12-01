@@ -27,14 +27,14 @@
     }),
     eth: Object.freeze({
       id: 'eth',
-      name: 'Ethereum',
+      name: 'ETH',
       type: 'evm',
       nativeSymbol: 'ETH',
       nativeDecimals: 18,
       gmgn: 'eth',
       explorerTx: 'https://etherscan.io/tx/',
       wsUrls: Object.freeze(['wss://ethereum-rpc.publicnode.com', 'wss://eth.drpc.org']),
-      httpUrls: Object.freeze(['https://ethereum-rpc.publicnode.com'])
+      httpUrls: Object.freeze(['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'])
     }),
     base: Object.freeze({
       id: 'base',
@@ -45,7 +45,51 @@
       gmgn: 'base',
       explorerTx: 'https://basescan.org/tx/',
       wsUrls: Object.freeze(['wss://base-rpc.publicnode.com', 'wss://base.drpc.org']),
-      httpUrls: Object.freeze(['https://base-rpc.publicnode.com', 'https://mainnet.base.org'])
+      httpUrls: Object.freeze(['https://base-rpc.publicnode.com', 'https://base.drpc.org', 'https://mainnet.base.org'])
+    }),
+    hyperevm: Object.freeze({
+      id: 'hyperevm',
+      name: 'HyperEVM',
+      type: 'evm',
+      nativeSymbol: 'HYPE',
+      nativeDecimals: 18,
+      gmgn: 'hyperevm',
+      explorerTx: 'https://hyperevmscan.io/tx/',
+      wsUrls: Object.freeze(['wss://hyperliquid.drpc.org', 'wss://hyperevm.drpc.org']),
+      httpUrls: Object.freeze(['https://rpc.hyperliquid.xyz/evm', 'https://rpc.hypurrscan.io', 'https://hyperliquid.drpc.org'])
+    }),
+    robinhood: Object.freeze({
+      id: 'robinhood',
+      name: 'Robinhood',
+      type: 'evm',
+      nativeSymbol: 'ETH',
+      nativeDecimals: 18,
+      gmgn: 'robinhood',
+      explorerTx: 'https://robinhoodchain.blockscout.com/tx/',
+      wsUrls: Object.freeze(['wss://robinhood-rpc.publicnode.com', 'wss://robinhood.drpc.org']),
+      httpUrls: Object.freeze(['https://rpc.mainnet.chain.robinhood.com', 'https://robinhood-rpc.publicnode.com', 'https://robinhood.drpc.org'])
+    }),
+    elysium: Object.freeze({
+      id: 'elysium',
+      name: 'Elysium',
+      type: 'evm',
+      nativeSymbol: 'HYPE',
+      nativeDecimals: 18,
+      gmgn: 'elysium',
+      explorerTx: 'https://elysium.kinetiq.xyz/explorer/tx/',
+      wsUrls: Object.freeze(['wss://elysium-rpc.publicnode.com', 'wss://elysium.drpc.org']),
+      httpUrls: Object.freeze(['https://rpc.elysium.kinetiq.xyz', 'https://elysium-rpc.publicnode.com', 'https://elysium.drpc.org'])
+    }),
+    xlayer: Object.freeze({
+      id: 'xlayer',
+      name: 'X Layer',
+      type: 'evm',
+      nativeSymbol: 'OKB',
+      nativeDecimals: 18,
+      gmgn: 'xlayer',
+      explorerTx: 'https://www.oklink.com/xlayer/tx/',
+      wsUrls: Object.freeze(['wss://xlayerws.okx.com', 'wss://ws.xlayer.tech', 'wss://xlayer.drpc.org']),
+      httpUrls: Object.freeze(['https://xlayerrpc.okx.com', 'https://rpc.xlayer.tech', 'https://xlayer.drpc.org'])
     }),
     arbitrum: Object.freeze({
       id: 'arbitrum',
@@ -65,7 +109,8 @@
   ]);
 
   const MAX_WALLETS = 1000;
-  const EVM_CHAIN_IDS = Object.freeze(['bsc', 'eth', 'base', 'arbitrum']);
+  const DEFAULT_EVM_CHAINS = Object.freeze(['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer']);
+  const EVM_CHAIN_IDS = Object.freeze(['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer', 'arbitrum']);
   const VALID_WALLET_SOUNDS = Object.freeze(new Set([
     'chime', 'crystal', 'coin', 'radar', 'bubble', 'marimba', 'pulse', 'siren',
     'bell', 'cash', 'harp', 'arcade', 'laser', 'sonar', 'woodblock', 'piano',
@@ -75,6 +120,17 @@
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
   const WITHDRAWAL_TOPIC = '0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65';
   const DEPOSIT_TOPIC = '0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c';
+  const FOUR_MEME_BUY_TOPIC = '0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942';
+  const FOUR_MEME_SELL_TOPIC = '0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19';
+  const FLAP_BUY_TOPIC = '0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7';
+  const FLAP_SELL_TOPIC = '0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a';
+  const PUMP_TRADE_EVENT_DISC = 'bddb7fd34ee661ee';
+  const SOLANA_LAUNCHPADS = Object.freeze({
+    '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P': 'Pump.fun',
+    LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj: 'LaunchLab',
+    dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN: 'Meteora DBC',
+    MoonCVVNZFSYkqNXP6bxHLPL6QQJiMagDL3qcqUQTrG: 'Moonshot'
+  });
   const MIN_NATIVE_WEI = 100000000000000n; // 0.0001 native BNB/ETH
 
   const DEX_SWAP_TOPICS = Object.freeze(new Set([
@@ -82,8 +138,11 @@
     '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', // Uniswap V3 Swap
     '0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83', // PancakeSwap V3 Swap
     '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', // Uniswap V4 Swap
-    '0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942', // Four.meme TokenPurchase
-    '0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19', // Four.meme TokenSale
+    '0xb3e2773606abfd36b5bd91394b3a54d1398336c65005baf7bf7a05efeffaf75b', // Aerodrome/Velodrome Swap
+    FOUR_MEME_BUY_TOPIC,
+    FOUR_MEME_SELL_TOPIC,
+    FLAP_BUY_TOPIC,
+    FLAP_SELL_TOPIC,
     '0x2170c741c41531aec20e7c107c24eecfdd15e69c9bb0a8dd37b1840b9e0b207b', // Balancer V2 Swap
     '0x8b3e96f2b889fa771c53c981b40daf005f63f637f1869f707052d15a3dd97140', // Curve TokenExchange
     '0xd013ca23e77a65003c2c659c5442c00c805371b7fc1ebd4c206c41d1536bd90b'  // Curve TokenExchangeUnderlying
@@ -116,6 +175,23 @@
       '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8': { symbol: 'USDC.e', decimals: 6, isWrappedNative: false },
       '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9': { symbol: 'USDT', decimals: 6, isWrappedNative: false }
     }),
+    hyperevm: Object.freeze({
+      '0x5555555555555555555555555555555555555555': { symbol: 'HYPE', decimals: 18, isWrappedNative: true },
+      '0xb88339cb7199b77e23db6e890353e22632ba630f': { symbol: 'USDC', decimals: 6, isWrappedNative: false },
+      '0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb': { symbol: 'USDT0', decimals: 6, isWrappedNative: false }
+    }),
+    robinhood: Object.freeze({
+      '0x0bd7d308f8e1639fab988df18a8011f41eacad73': { symbol: 'ETH', decimals: 18, isWrappedNative: true }
+    }),
+    elysium: Object.freeze({
+      '0xba876237b0f021a6c6d852d6c26e107997cc5e81': { symbol: 'HYPE', decimals: 18, isWrappedNative: true }
+    }),
+    xlayer: Object.freeze({
+      '0xe538905cf8410324e03a5a23c1c177a474d59b2b': { symbol: 'OKB', decimals: 18, isWrappedNative: true },
+      '0x74b7f16337b8972027f6196a17a631ac6de26d22': { symbol: 'USDC', decimals: 6, isWrappedNative: false },
+      '0x779ded0c9e1022225f8e0630b35a9b54be713736': { symbol: 'USDT0', decimals: 6, isWrappedNative: false },
+      '0x1e4a5963abfecafe5eaf3d1ef84fbc1797825dff': { symbol: 'USDT', decimals: 6, isWrappedNative: false }
+    }),
     sol: Object.freeze({
       So11111111111111111111111111111111111111112: { symbol: 'SOL', decimals: 9, isWrappedNative: true },
       EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: { symbol: 'USDC', decimals: 6, isWrappedNative: false },
@@ -143,19 +219,21 @@
   }
 
   function isValidAddress(chain, address) {
-    const info = CHAINS[chain];
     const s = String(address || '').trim();
-    if (!info || !s) return false;
-    if (info.type === 'solana') {
+    if (!s) return false;
+    if (chain === 'sol' || CHAINS[chain]?.type === 'solana') {
       return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) && base58ByteLength(s) === 32;
     }
-    return /^0x[0-9a-fA-F]{40}$/.test(s);
+    if (chain === 'evm' || CHAINS[chain]?.type === 'evm') {
+      return /^0x[0-9a-fA-F]{40}$/.test(s);
+    }
+    return false;
   }
 
   function canonicalAddress(chain, address) {
     const s = String(address || '').trim();
     if (!s) return '';
-    return CHAINS[chain]?.type === 'solana' ? s : s.toLowerCase();
+    return (chain === 'sol' || CHAINS[chain]?.type === 'solana') ? s : s.toLowerCase();
   }
 
   function shortAddress(address) {
@@ -188,10 +266,29 @@
     return s;
   }
 
+  function isEvmChain(chain) {
+    return chain === 'evm' || CHAINS[chain]?.type === 'evm';
+  }
+
+  function sanitizeEvmChains(list) {
+    if (!Array.isArray(list)) return [...DEFAULT_EVM_CHAINS];
+    const allowed = new Set(EVM_CHAIN_IDS);
+    const seen = new Set();
+    const out = [];
+    for (const raw of list) {
+      const ch = normalizeChainAlias(raw) || String(raw || '').trim().toLowerCase();
+      if (!allowed.has(ch) || seen.has(ch)) continue;
+      seen.add(ch);
+      out.push(ch);
+    }
+    return out.length ? out : [...DEFAULT_EVM_CHAINS];
+  }
+
   function sanitizeWallet(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const chain = String(raw.chain || '').trim().toLowerCase();
-    if (!CHAINS[chain]) return null;
+    const rawChain = String(raw.chain || '').trim().toLowerCase();
+    const chain = rawChain === 'sol' ? 'sol' : (isEvmChain(rawChain) ? 'evm' : '');
+    if (!chain) return null;
     const address = canonicalAddress(chain, raw.address);
     if (!isValidAddress(chain, address)) return null;
     const rawLabel = String(raw.label || '').trim().slice(0, 32);
@@ -224,9 +321,14 @@
   function normalizeChainAlias(rawChain) {
     const s = String(rawChain || '').trim().toLowerCase();
     if (!s) return '';
+    if (s === 'evm') return 'evm';
     if (s === 'bsc' || s === 'bnb' || s === 'binance') return 'bsc';
     if (s === 'eth' || s === 'ethereum') return 'eth';
     if (s === 'base') return 'base';
+    if (s === 'hyperevm' || s === 'hyperliquid' || s === 'hyper' || s === 'hype') return 'hyperevm';
+    if (s === 'robinhood' || s === 'hood' || s === 'rh') return 'robinhood';
+    if (s === 'elysium' || s === 'kinetiq') return 'elysium';
+    if (s === 'xlayer' || s === 'x-layer' || s === 'okb') return 'xlayer';
     if (s === 'arb' || s === 'arbitrum' || s === 'arbitrum-one') return 'arbitrum';
     if (s === 'sol' || s === 'solana') return 'sol';
     return '';
@@ -365,13 +467,11 @@
     let colorIndex = 0;
 
     for (const item of rawEntries) {
-      let targetChains = null;
+      let targetChain = '';
       if (isValidAddress('sol', item.addr)) {
-        targetChains = ['sol'];
-      } else if (isValidAddress('bsc', item.addr)) {
-        targetChains = item.chain && CHAINS[item.chain]?.type === 'evm'
-          ? [item.chain]
-          : defaultEvmChains;
+        targetChain = 'sol';
+      } else if (isValidAddress('evm', item.addr)) {
+        targetChain = 'evm';
       } else {
         skippedInvalid++;
         continue;
@@ -383,28 +483,25 @@
       const chosenColor = validEntryColor || (colorMode === 'fixed' ? fixedColor : PRESET_COLORS[colorIndex++ % PRESET_COLORS.length]);
       const chosenSound = sanitizeWalletSound(item.sound) || defaultSound;
 
-      for (const chain of targetChains) {
-        const canon = canonicalAddress(chain, item.addr);
-        const key = `${chain}:${canon}`;
-        if (seen.has(key)) {
-          skippedDuplicate++;
-          continue;
-        }
-        seen.add(key);
-        const w = sanitizeWallet({
-          chain,
-          address: canon,
-          label: item.label,
-          color: chosenColor,
-          enabled: item.enabled,
-          sound: chosenSound
-        });
-        if (!w) continue;
-        wallets.push(w);
-        if (CHAINS[chain].type === 'solana') solCount++;
-        else evmCount++;
-        if (wallets.length >= MAX_WALLETS) break;
+      const canon = canonicalAddress(targetChain, item.addr);
+      const key = `${targetChain}:${canon}`;
+      if (seen.has(key)) {
+        skippedDuplicate++;
+        continue;
       }
+      seen.add(key);
+      const w = sanitizeWallet({
+        chain: targetChain,
+        address: canon,
+        label: item.label,
+        color: chosenColor,
+        enabled: item.enabled,
+        sound: chosenSound
+      });
+      if (!w) continue;
+      wallets.push(w);
+      if (targetChain === 'sol') solCount++;
+      else evmCount++;
       if (wallets.length >= MAX_WALLETS) break;
     }
 
@@ -592,6 +689,35 @@
       return null;
     }
 
+    let spotPriceQuote = 0;
+    let launchpad = '';
+    for (const log of receipt.logs) {
+      const topics = Array.isArray(log?.topics) ? log.topics : [];
+      const topic0 = String(topics[0] || '').toLowerCase();
+      const rawData = typeof log?.data === 'string' && log.data.startsWith('0x') ? log.data.slice(2) : '';
+      if ((topic0 === FOUR_MEME_BUY_TOPIC || topic0 === FOUR_MEME_SELL_TOPIC) && rawData.length >= 512) {
+        const logToken = `0x${rawData.slice(24, 64)}`.toLowerCase();
+        if (logToken === primary.tokenAddr) {
+          launchpad = 'Four.meme';
+          const priceWord = rawData.slice(128, 192);
+          if (/^[0-9a-fA-F]{64}$/.test(priceWord)) {
+            spotPriceQuote = formatBigUnits(BigInt(`0x${priceWord}`), chainInfo.nativeDecimals);
+          }
+          break;
+        }
+      } else if ((topic0 === FLAP_BUY_TOPIC || topic0 === FLAP_SELL_TOPIC) && rawData.length >= 448) {
+        const logToken = `0x${rawData.slice(88, 128)}`.toLowerCase();
+        if (logToken === primary.tokenAddr) {
+          launchpad = 'Flap.sh';
+          const priceWord = rawData.slice(384, 448);
+          if (/^[0-9a-fA-F]{64}$/.test(priceWord)) {
+            spotPriceQuote = formatBigUnits(BigInt(`0x${priceWord}`), chainInfo.nativeDecimals);
+          }
+          break;
+        }
+      }
+    }
+
     return {
       chain,
       side,
@@ -600,6 +726,8 @@
       rawTokenAmount: (primary.delta < 0n ? -primary.delta : primary.delta).toString(),
       quoteSymbol,
       quoteAmount,
+      spotPriceQuote,
+      launchpad,
       txHash: String(receipt.transactionHash || tx.hash || '').trim(),
       blockNumber: parseInt(receipt.blockNumber || '0x0', 16) || 0
     };
@@ -626,6 +754,86 @@
       map.set(row.mint, (map.get(row.mint) || 0) + val);
     }
     return map;
+  }
+
+  function decodeBase64Bytes(b64) {
+    try {
+      if (typeof Buffer !== 'undefined') {
+        return new Uint8Array(Buffer.from(b64, 'base64'));
+      }
+      if (typeof atob === 'function') {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+    } catch {}
+    return null;
+  }
+
+  function readUint64LE(bytes, offset) {
+    let n = 0n;
+    for (let i = 7; i >= 0; i--) {
+      n = (n << 8n) | BigInt(bytes[offset + i]);
+    }
+    return n;
+  }
+
+  function extractPumpSpotPriceFromLogs(logMessages) {
+    if (!Array.isArray(logMessages)) return 0;
+    for (const line of logMessages) {
+      if (typeof line !== 'string') continue;
+      const idx = line.indexOf('Program data: ');
+      if (idx === -1) continue;
+      const bytes = decodeBase64Bytes(line.slice(idx + 14).trim());
+      if (!bytes || bytes.length < 113) continue;
+      let discHex = '';
+      for (let i = 0; i < 8; i++) discHex += bytes[i].toString(16).padStart(2, '0');
+      if (discHex !== PUMP_TRADE_EVENT_DISC) continue;
+      const vSol = Number(readUint64LE(bytes, 97)) / 1e9;
+      const vTok = Number(readUint64LE(bytes, 105)) / 1e6;
+      if (vSol > 0 && vTok > 0) return vSol / vTok;
+    }
+    return 0;
+  }
+
+  function estimateSwapValuation({
+    dexPriceUsd = 0,
+    dexMarketCapUsd = 0,
+    tokenAmount = 0,
+    totalSupply = 0,
+    quoteAmount = 0,
+    quoteUsdPrice = 0,
+    spotPriceQuote = 0
+  } = {}) {
+    let priceUsd = Number(dexPriceUsd) > 0 ? Number(dexPriceUsd) : 0;
+    let marketCapUsd = Number(dexMarketCapUsd) > 0 ? Number(dexMarketCapUsd) : 0;
+
+    if (priceUsd <= 0 && Number(quoteUsdPrice) > 0) {
+      const qUsd = Number(quoteUsdPrice);
+      const execQuote = (Number(quoteAmount) > 0 && Number(tokenAmount) > 0)
+        ? Number(quoteAmount) / Number(tokenAmount)
+        : 0;
+      const spot = Number(spotPriceQuote) > 0 ? Number(spotPriceQuote) : 0;
+      const spotConsistent = spot > 0 && (execQuote <= 0 || (spot >= execQuote * 0.25 && spot <= execQuote * 4));
+      const chosenQuote = spotConsistent ? spot : execQuote;
+      if (chosenQuote > 0 && Number.isFinite(chosenQuote * qUsd)) {
+        priceUsd = chosenQuote * qUsd;
+      }
+    }
+
+    if (marketCapUsd <= 0 && priceUsd > 0 && Number(totalSupply) > 0) {
+      const estMc = priceUsd * Number(totalSupply);
+      if (Number.isFinite(estMc) && estMc >= 100 && estMc <= 1e13) {
+        marketCapUsd = estMc;
+      }
+    }
+
+    return {
+      priceUsd,
+      marketCapUsd,
+      estimated: Number(dexMarketCapUsd) <= 0 && marketCapUsd > 0
+    };
   }
 
   /**
@@ -721,6 +929,15 @@
       return null;
     }
 
+    let launchpad = '';
+    for (const k of keys) {
+      if (SOLANA_LAUNCHPADS[k]) {
+        launchpad = SOLANA_LAUNCHPADS[k];
+        break;
+      }
+    }
+    const spotPriceQuote = extractPumpSpotPriceFromLogs(tx.meta.logMessages);
+
     const txSig = String(signature || tx?.transaction?.signatures?.[0] || '').trim();
     return {
       chain: 'sol',
@@ -730,6 +947,8 @@
       tokenAmount: Math.abs(primary.delta),
       quoteSymbol,
       quoteAmount,
+      spotPriceQuote,
+      launchpad,
       txHash: txSig,
       timestampMs: Number.isFinite(tx.blockTime) && tx.blockTime > 0 ? tx.blockTime * 1000 : Date.now()
     };
@@ -739,6 +958,7 @@
     CHAINS,
     PRESET_COLORS,
     MAX_WALLETS,
+    DEFAULT_EVM_CHAINS,
     EVM_CHAIN_IDS,
     VALID_WALLET_SOUNDS,
     TRANSFER_TOPIC,
@@ -753,6 +973,7 @@
     topicToAddress,
     sanitizeColor,
     sanitizeWalletSound,
+    sanitizeEvmChains,
     sanitizeWallet,
     sanitizeWallets,
     normalizeChainAlias,
@@ -761,6 +982,7 @@
     txExplorerUrl,
     formatTokenAmount,
     formatBigUnits,
+    estimateSwapValuation,
     parseEvmReceiptSwap,
     parseSolanaTxSwap
   };

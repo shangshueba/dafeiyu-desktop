@@ -22,11 +22,12 @@ function u256Hex(n) {
 test('smart-money-core: validates, deduplicates, sanitizes colors, sounds, capacity, and formats GMGN URLs', () => {
   const wallets = SM.sanitizeWallets([
     { chain: 'bsc', address: WALLET_EVM.toUpperCase(), label: '榜一大哥', color: '#2563EB', sound: 'bell' },
-    { chain: 'bsc', address: WALLET_EVM.toLowerCase(), label: '重复应被过滤', color: '#000000', sound: 'cash' },
+    { chain: 'eth', address: WALLET_EVM.toLowerCase(), label: '同地址跨链自动合并去重', color: '#000000', sound: 'cash' },
     { chain: 'sol', address: WALLET_SOL, label: 'SOL 猎手', color: 'bad-color', sound: 'invalid-sound' },
-    { chain: 'bsc', address: 'not-an-address', label: 'bad' }
+    { chain: 'evm', address: 'not-an-address', label: 'bad' }
   ]);
   assert.equal(wallets.length, 2);
+  assert.equal(wallets[0].chain, 'evm');
   assert.equal(wallets[0].address, WALLET_EVM.toLowerCase());
   assert.equal(wallets[0].color, '#2563eb');
   assert.equal(wallets[0].sound, 'bell');
@@ -36,7 +37,7 @@ test('smart-money-core: validates, deduplicates, sanitizes colors, sounds, capac
 
   // Capacity supports 120+ wallets (> previous 40 cap)
   const many = Array.from({ length: 120 }, (_, i) => ({
-    chain: 'bsc',
+    chain: 'evm',
     address: '0x' + (i + 1000).toString(16).padStart(40, '0'),
     label: `W${i}`
   }));
@@ -44,35 +45,41 @@ test('smart-money-core: validates, deduplicates, sanitizes colors, sounds, capac
 
   assert.equal(SM.gmgnTokenUrl('sol', TOKEN_SOL), `https://gmgn.ai/sol/token/${TOKEN_SOL}`);
   assert.equal(SM.gmgnTokenUrl('bsc', TOKEN_EVM), `https://gmgn.ai/bsc/token/${TOKEN_EVM}`);
+  assert.equal(SM.gmgnTokenUrl('hyperevm', TOKEN_EVM), `https://gmgn.ai/hyperevm/token/${TOKEN_EVM}`);
+  assert.equal(SM.gmgnTokenUrl('robinhood', TOKEN_EVM), `https://gmgn.ai/robinhood/token/${TOKEN_EVM}`);
+  assert.equal(SM.gmgnTokenUrl('elysium', TOKEN_EVM), `https://gmgn.ai/elysium/token/${TOKEN_EVM}`);
+  assert.equal(SM.gmgnTokenUrl('xlayer', TOKEN_EVM), `https://gmgn.ai/xlayer/token/${TOKEN_EVM}`);
   assert.equal(SM.txExplorerUrl('bsc', '0xabc'), 'https://bscscan.com/tx/0xabc');
+  assert.equal(SM.txExplorerUrl('robinhood', '0xabc'), 'https://robinhoodchain.blockscout.com/tx/0xabc');
+  assert.equal(SM.txExplorerUrl('elysium', '0xabc'), 'https://elysium.kinetiq.xyz/explorer/tx/0xabc');
+  assert.equal(SM.txExplorerUrl('xlayer', '0xabc'), 'https://www.oklink.com/xlayer/tx/0xabc');
 });
 
 test('smart-money-core: parseWalletImport parses GMGN JSON export and text formats across EVM & Solana', () => {
   const WALLET_EVM_2 = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const WALLET_SOL_2 = 'So11111111111111111111111111111111111111112';
 
-  // 1. Standard GMGN exported JSON array with trailing comma & emoji
+  // 1. Standard GMGN exported JSON array with trailing comma & emoji -> universal EVM + SOL
   const gmgnJson = `[
     { "address": "${WALLET_SOL}", "name": "SmartWhale1", "emoji": "🚀" },
-    { "address": "${WALLET_EVM}", "name": "BSC巨鲸", "emoji": "🐳" },
+    { "address": "${WALLET_EVM}", "name": "全链巨鲸", "emoji": "🐳" },
     { "address": "bad-addr", "name": "Bad" },
   ]`;
-  const r1 = SM.parseWalletImport(gmgnJson, { defaultEvmChains: ['bsc', 'base'], defaultSound: 'cash' });
-  assert.equal(r1.wallets.length, 3); // 1 SOL + 2 EVM chains (bsc, base)
+  const r1 = SM.parseWalletImport(gmgnJson, { defaultSound: 'cash' });
+  assert.equal(r1.wallets.length, 2); // 1 SOL + 1 universal EVM
   assert.equal(r1.solCount, 1);
-  assert.equal(r1.evmCount, 2);
+  assert.equal(r1.evmCount, 1);
   assert.equal(r1.skippedInvalid, 1);
   assert.equal(r1.wallets[0].chain, 'sol');
   assert.equal(r1.wallets[0].label, '🚀 SmartWhale1');
   assert.equal(r1.wallets[0].sound, 'cash');
-  assert.equal(r1.wallets[1].chain, 'bsc');
-  assert.equal(r1.wallets[2].chain, 'base');
+  assert.equal(r1.wallets[1].chain, 'evm');
 
   // 2. Wrapped object format + none sound
   const wrappedJson = JSON.stringify({ wallets: [{ address: WALLET_EVM_2, remark: 'NoSound', sound: 'none' }] });
-  const r2 = SM.parseWalletImport(wrappedJson, { defaultEvmChains: ['eth'] });
+  const r2 = SM.parseWalletImport(wrappedJson);
   assert.equal(r2.wallets.length, 1);
-  assert.equal(r2.wallets[0].chain, 'eth');
+  assert.equal(r2.wallets[0].chain, 'evm');
   assert.equal(r2.wallets[0].sound, 'none');
 
   // 3. Mixed plain text lines (address:remark, address：remark, remark,address, space separated, duplicate)
@@ -85,12 +92,14 @@ test('smart-money-core: parseWalletImport parses GMGN JSON export and text forma
     `${WALLET_SOL_2} 包装SOL`,
     `${WALLET_EVM}:重复过滤`
   ].join('\n');
-  const r3 = SM.parseWalletImport(textLines, { defaultEvmChains: ['bsc'] });
+  const r3 = SM.parseWalletImport(textLines);
   assert.equal(r3.wallets.length, 4);
   assert.equal(r3.skippedDuplicate, 1);
+  assert.equal(r3.wallets[0].chain, 'evm');
   assert.equal(r3.wallets[0].label, '榜一大哥');
   assert.equal(r3.wallets[1].chain, 'sol');
   assert.equal(r3.wallets[1].label, 'SOL冲狗');
+  assert.equal(r3.wallets[2].chain, 'evm');
   assert.equal(r3.wallets[2].label, '大佬二号');
   assert.equal(r3.wallets[3].label, '包装SOL');
 });
@@ -362,4 +371,144 @@ test('smart-money-core: blocks batch phishing airdrops, third-party spoofs, fee-
     }
   });
   assert.equal(solAirdrop, null);
+});
+
+test('smart-money-core: parses swaps across ETH, Base, HyperEVM, Robinhood, Elysium & X Layer and sanitizes EVM chain lists', () => {
+  assert.deepEqual(SM.DEFAULT_EVM_CHAINS, ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer']);
+  assert.deepEqual(SM.sanitizeEvmChains(['HyperLiquid', 'robinhood', 'xlayer', 'invalid', 'xlayer']), ['hyperevm', 'robinhood', 'xlayer']);
+  assert.deepEqual(SM.sanitizeEvmChains(['only-bad']), ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer']);
+
+  const cases = [
+    ['eth', '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 6, 'USDC', 800n],
+    ['hyperevm', '0x5555555555555555555555555555555555555555', 18, 'HYPE', 12n],
+    ['robinhood', '0x0bd7d308f8e1639fab988df18a8011f41eacad73', 18, 'ETH', 2n],
+    ['elysium', '0xba876237b0f021a6c6d852d6c26e107997cc5e81', 18, 'HYPE', 25n],
+    ['xlayer', '0xe538905cf8410324e03a5a23c1c177a474d59b2b', 18, 'OKB', 15n]
+  ];
+  for (const [chain, quoteAddr, quoteDec, expectedSym, rawAmt] of cases) {
+    const swap = SM.parseEvmReceiptSwap({
+      chain,
+      walletAddress: WALLET_EVM,
+      tx: { from: WALLET_EVM, to: ROUTER_EVM, value: '0x0', input: '0x38ed1739' },
+      receipt: {
+        transactionHash: `0xtx-${chain}`,
+        status: '0x1',
+        logs: [
+          { address: quoteAddr, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(WALLET_EVM), SM.padAddressTopic(ROUTER_EVM)], data: u256Hex(rawAmt * 10n ** BigInt(quoteDec)) },
+          { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(ROUTER_EVM), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(5000n * 10n ** 18n) }
+        ]
+      }
+    });
+    assert.ok(swap, `expected swap for ${chain}`);
+    assert.equal(swap.chain, chain);
+    assert.equal(swap.side, 'buy');
+    assert.equal(swap.quoteSymbol, expectedSym);
+    assert.equal(swap.quoteAmount, Number(rawAmt));
+  }
+});
+
+test('smart-money-core: extracts Four.meme / Flap.sh / Pump.fun inner-pool spot prices and computes fallback FDV safely', () => {
+  const addrWord = a => a.slice(2).toLowerCase().padStart(64, '0');
+  const fourTopic = '0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942';
+  const flapBuyTopic = '0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7';
+
+  // 1. Four.meme TokenPurchase spotPrice extraction
+  const fmData = '0x'
+    + addrWord(TOKEN_EVM)
+    + addrWord(WALLET_EVM)
+    + u256Hex(50000000000n).slice(2) // 0.00000005 BNB per token (5e-8)
+    + u256Hex(5000000n * 10n ** 18n).slice(2)
+    + u256Hex(250000000000000000n).slice(2)
+    + u256Hex(0n).slice(2)
+    + u256Hex(0n).slice(2)
+    + u256Hex(0n).slice(2);
+  const fmSwap = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: WALLET_EVM, to: '0x5c952063c7fc8610ffdb798152d69f0b9550762b', value: '0x' + (250000000000000000n).toString(16), input: '0x11111111' },
+    receipt: {
+      transactionHash: '0xfm1',
+      status: '0x1',
+      logs: [
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic('0x5c952063c7fc8610ffdb798152d69f0b9550762b'), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(5000000n * 10n ** 18n) },
+        { address: '0x5c952063c7fc8610ffdb798152d69f0b9550762b', topics: [fourTopic], data: fmData }
+      ]
+    }
+  });
+  assert.ok(fmSwap);
+  assert.equal(fmSwap.launchpad, 'Four.meme');
+  assert.ok(Math.abs(fmSwap.spotPriceQuote - 5e-8) < 1e-12);
+
+  // 2. Flap.sh TokenBought spotPrice extraction & exotic-quote safeguard
+  const flapData = '0x'
+    + u256Hex(1796149261n).slice(2)
+    + addrWord(TOKEN_EVM)
+    + addrWord(WALLET_EVM)
+    + u256Hex(1000000n * 10n ** 18n).slice(2)
+    + u256Hex(1000000000000000000n).slice(2)
+    + u256Hex(0n).slice(2)
+    + u256Hex(1000000000000n).slice(2); // 1e-6 quote
+  const flapSwap = SM.parseEvmReceiptSwap({
+    chain: 'bsc',
+    walletAddress: WALLET_EVM,
+    tx: { from: WALLET_EVM, to: '0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0', value: '0x' + (1000000000000000000n).toString(16), input: '0x22222222' },
+    receipt: {
+      transactionHash: '0xflap1',
+      status: '0x1',
+      logs: [
+        { address: TOKEN_EVM, topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic('0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0'), SM.padAddressTopic(WALLET_EVM)], data: u256Hex(1000000n * 10n ** 18n) },
+        { address: '0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0', topics: [flapBuyTopic], data: flapData }
+      ]
+    }
+  });
+  assert.ok(flapSwap);
+  assert.equal(flapSwap.launchpad, 'Flap.sh');
+  assert.ok(Math.abs(flapSwap.spotPriceQuote - 1e-6) < 1e-12);
+
+  // 3. Pump.fun TradeEvent base64 reserve parsing
+  const buf = Buffer.alloc(113);
+  Buffer.from('bddb7fd34ee661ee', 'hex').copy(buf, 0);
+  buf.writeBigUInt64LE(30_000_000_000n, 97); // 30 SOL
+  buf.writeBigUInt64LE(1_000_000_000_000_000n, 105); // 1B tokens (6 dec) -> 3e-8 SOL/token
+  const solSwap = SM.parseSolanaTxSwap({
+    walletAddress: WALLET_SOL,
+    signature: 'sigPumpInner1',
+    tx: {
+      blockTime: 1796149000,
+      transaction: {
+        message: {
+          accountKeys: [
+            { pubkey: WALLET_SOL, signer: true },
+            { pubkey: '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P', signer: false }
+          ]
+        }
+      },
+      meta: {
+        err: null,
+        fee: 5000,
+        preBalances: [2_000_000_000, 0],
+        postBalances: [1_000_000_000, 0],
+        preTokenBalances: [],
+        postTokenBalances: [{ owner: WALLET_SOL, mint: TOKEN_SOL, uiTokenAmount: { uiAmountString: '30000000' } }],
+        logMessages: [`Program data: ${buf.toString('base64')}`]
+      }
+    }
+  });
+  assert.ok(solSwap);
+  assert.equal(solSwap.launchpad, 'Pump.fun');
+  assert.ok(Math.abs(solSwap.spotPriceQuote - 3e-8) < 1e-12);
+
+  // 4. Universal estimation fallback
+  const est = SM.estimateSwapValuation({
+    dexPriceUsd: 0,
+    dexMarketCapUsd: 0,
+    tokenAmount: 5_000_000,
+    totalSupply: 1_000_000_000,
+    quoteAmount: 0.25,
+    quoteUsdPrice: 560,
+    spotPriceQuote: 5e-8
+  });
+  assert.equal(est.estimated, true);
+  assert.ok(Math.abs(est.priceUsd - 0.000028) < 1e-9);
+  assert.ok(Math.abs(est.marketCapUsd - 28000) < 1);
 });

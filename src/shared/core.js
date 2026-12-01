@@ -53,6 +53,7 @@
     priceAlertRules: [],
     smartMoneyEnabled: true,
     smartMoneyDnd: false,
+    smartMoneyEvmChains: ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer'],
     smartMoneyWallets: [],
     shortcutsEnabled: true,
     shortcutCaLookup: 'CommandOrControl+Shift+X',
@@ -161,6 +162,7 @@
       newsBlockKeywords: [...DEFAULTS.newsBlockKeywords],
       priceWatchSymbols: [...DEFAULTS.priceWatchSymbols],
       priceAlertRules: [],
+      smartMoneyEvmChains: [...DEFAULTS.smartMoneyEvmChains],
       smartMoneyWallets: []
     };
 
@@ -220,6 +222,7 @@
     }
 
     if (SmartMoney) {
+      result.smartMoneyEvmChains = SmartMoney.sanitizeEvmChains(raw.smartMoneyEvmChains);
       result.smartMoneyWallets = SmartMoney.sanitizeWallets(raw.smartMoneyWallets);
     }
 

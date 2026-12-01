@@ -3,15 +3,26 @@ const EventEmitter = require('events');
 const WebSocket = require('ws');
 const caCore = require('../shared/ca-core');
 const smartMoneyCore = require('../shared/smart-money-core');
+const { createQuotePriceService } = require('./quote-price-service');
 
 const DEXSCREENER_TOKEN_URL = 'https://api.dexscreener.com/latest/dex/tokens/';
 const MAX_EVENTS = 200;
 const MAX_SEEN_TX = 4000;
 const META_TTL_MS = 5 * 60 * 1000;
+const INNER_POOL_META_TTL_MS = 15 * 1000;
 const PERSIST_DEBOUNCE_MS = 1500;
 const EVM_TOPIC_CHUNK_SIZE = 100;
 const SOL_SUB_BATCH_SIZE = 15;
 const SOL_SUB_BATCH_DELAY_MS = 250;
+
+function decodeAbiUint256(hex) {
+  if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) return 0n;
+  try {
+    return BigInt(hex);
+  } catch {
+    return 0n;
+  }
+}
 
 function decodeAbiString(hex) {
   if (typeof hex !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hex)) return '';
@@ -49,9 +60,11 @@ function createSmartMoneyService({
   persistDebounceMs = PERSIST_DEBOUNCE_MS,
   txRetryDelaysMs = [0, 450, 1100, 2200],
   heartbeatMs = 25000,
-  heartbeatTimeoutMs = 10000
+  heartbeatTimeoutMs = 10000,
+  quotePriceService = null
 } = {}) {
   const emitter = new EventEmitter();
+  const quotePrices = quotePriceService || createQuotePriceService({ fetcher, now });
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const saved = historyStore?.read?.() || { events: [], seenKeys: [] };
   let events = Array.isArray(saved.events) ? saved.events.slice(0, MAX_EVENTS) : [];
@@ -61,6 +74,7 @@ function createSmartMoneyService({
   let persistDirty = false;
   let persistTimer = null;
   let lastStatusSig = '';
+  let sampleChainIdx = 0;
 
   const chainWatchers = new Map(); // chain -> { ws, status, addrsSig, wallets, reconnectTimer, pingTimer, attempt, subToWallet, pendingLogs }
   const inFlightKeys = new Set();
@@ -105,11 +119,21 @@ function createSmartMoneyService({
     return smartMoneyCore.sanitizeWallets(s.smartMoneyWallets).filter(w => w.enabled);
   }
 
+  function getActiveEvmChains() {
+    const s = getSettings?.() || {};
+    return smartMoneyCore.sanitizeEvmChains(s.smartMoneyEvmChains);
+  }
+
   function getStatus() {
     const s = getSettings?.() || {};
     const enabled = s.smartMoneyEnabled !== false;
     const wallets = getEnabledWallets();
-    const activeChains = [...new Set(wallets.map(w => w.chain))];
+    const hasEvm = wallets.some(w => w.chain !== 'sol');
+    const hasSol = wallets.some(w => w.chain === 'sol');
+    const activeChains = [
+      ...(hasEvm ? getActiveEvmChains() : []),
+      ...(hasSol ? ['sol'] : [])
+    ];
     const chainStatuses = {};
     let connectedChains = 0;
     let hasConnecting = false;
@@ -205,23 +229,52 @@ function createSmartMoneyService({
 
   async function fetchEvmOnChainMeta(chain, tokenAddress) {
     try {
-      const [symHex, decHex] = await Promise.all([
+      const [symHex, nameHex, decHex, supplyHex] = await Promise.all([
         rpcCall(chain, 'eth_call', [{ to: tokenAddress, data: '0x95d89b41' }, 'latest'], { timeoutMs: 3500 }).catch(() => null),
-        rpcCall(chain, 'eth_call', [{ to: tokenAddress, data: '0x313ce567' }, 'latest'], { timeoutMs: 3500 }).catch(() => null)
+        rpcCall(chain, 'eth_call', [{ to: tokenAddress, data: '0x06fdde03' }, 'latest'], { timeoutMs: 3500 }).catch(() => null),
+        rpcCall(chain, 'eth_call', [{ to: tokenAddress, data: '0x313ce567' }, 'latest'], { timeoutMs: 3500 }).catch(() => null),
+        rpcCall(chain, 'eth_call', [{ to: tokenAddress, data: '0x18160ddd' }, 'latest'], { timeoutMs: 3500 }).catch(() => null)
       ]);
       const symbol = decodeAbiString(symHex);
+      const name = decodeAbiString(nameHex);
       const decParsed = typeof decHex === 'string' && /^0x[0-9a-fA-F]+$/.test(decHex) ? parseInt(decHex, 16) : NaN;
       const decimals = Number.isFinite(decParsed) && decParsed >= 0 && decParsed <= 36 ? decParsed : 18;
-      return { symbol, decimals };
+      const rawSupply = decodeAbiUint256(supplyHex);
+      const totalSupply = rawSupply > 0n ? smartMoneyCore.formatBigUnits(rawSupply, decimals) : 0;
+      return { symbol, name, decimals, totalSupply };
     } catch {
-      return { symbol: '', decimals: 18 };
+      return { symbol: '', name: '', decimals: 18, totalSupply: 0 };
+    }
+  }
+
+  async function fetchSolanaTokenSupply(tokenAddress) {
+    try {
+      const res = await rpcCall('sol', 'getTokenSupply', [tokenAddress], { timeoutMs: 3500 }).catch(() => null);
+      const val = res?.value;
+      if (!val) return { totalSupply: 0, decimals: null };
+      const decimals = Number.isFinite(val.decimals) ? val.decimals : null;
+      let totalSupply = 0;
+      if (val.uiAmountString != null && Number(val.uiAmountString) > 0) {
+        totalSupply = Number(val.uiAmountString);
+      } else if (typeof val.uiAmount === 'number' && val.uiAmount > 0) {
+        totalSupply = val.uiAmount;
+      } else if (val.amount != null && decimals != null) {
+        totalSupply = smartMoneyCore.formatBigUnits(BigInt(val.amount), decimals);
+      }
+      return {
+        totalSupply: Number.isFinite(totalSupply) && totalSupply > 0 ? totalSupply : 0,
+        decimals
+      };
+    } catch {
+      return { totalSupply: 0, decimals: null };
     }
   }
 
   async function fetchTokenMeta(chain, tokenAddress) {
     const cacheKey = `${chain}:${tokenAddress}`;
     const cached = tokenMetaCache.get(cacheKey);
-    if (cached && now() - cached.at < META_TTL_MS) {
+    const cacheTtl = cached?.marketCapUsd > 0 ? META_TTL_MS : INNER_POOL_META_TTL_MS;
+    if (cached && now() - cached.at < cacheTtl) {
       return cached;
     }
 
@@ -230,6 +283,9 @@ function createSmartMoneyService({
       symbol: '',
       name: '',
       decimals: chain === 'sol' ? 9 : 18,
+      totalSupply: 0,
+      priceUsd: 0,
+      marketCapUsd: 0,
       priceText: '',
       marketCapText: ''
     };
@@ -257,8 +313,10 @@ function createSmartMoneyService({
             if (snap) {
               meta.symbol = snap.symbol || '';
               meta.name = snap.name || '';
-              meta.priceText = snap.priceText || '';
-              meta.marketCapText = snap.marketCapText || '';
+              meta.priceUsd = snap.priceUsd > 0 ? snap.priceUsd : 0;
+              meta.marketCapUsd = snap.marketCapUsd > 0 ? snap.marketCapUsd : 0;
+              meta.priceText = snap.priceUsd > 0 ? snap.priceText : '';
+              meta.marketCapText = snap.marketCapUsd > 0 ? snap.marketCapText : '';
             }
           }
         }
@@ -270,7 +328,13 @@ function createSmartMoneyService({
     if (smartMoneyCore.CHAINS[chain]?.type === 'evm') {
       const chainMeta = await fetchEvmOnChainMeta(chain, tokenAddress);
       if (!meta.symbol && chainMeta.symbol) meta.symbol = chainMeta.symbol;
+      if (!meta.name && chainMeta.name) meta.name = chainMeta.name;
       meta.decimals = chainMeta.decimals;
+      if (chainMeta.totalSupply > 0) meta.totalSupply = chainMeta.totalSupply;
+    } else if (chain === 'sol' && (meta.marketCapUsd <= 0 || meta.priceUsd <= 0)) {
+      const solSup = await fetchSolanaTokenSupply(tokenAddress);
+      if (solSup.totalSupply > 0) meta.totalSupply = solSup.totalSupply;
+      if (solSup.decimals != null) meta.decimals = solSup.decimals;
     }
 
     if (tokenMetaCache.size > 300) {
@@ -278,6 +342,37 @@ function createSmartMoneyService({
       if (oldest) tokenMetaCache.delete(oldest);
     }
     tokenMetaCache.set(cacheKey, meta);
+    return meta;
+  }
+
+  async function resolveSwapMeta(swap, baseMeta) {
+    const meta = { ...(baseMeta || {}) };
+    const tokenAmountNum = swap.tokenAmount != null
+      ? swap.tokenAmount
+      : smartMoneyCore.formatBigUnits(BigInt(swap.rawTokenAmount || '0'), meta.decimals ?? 18);
+
+    if ((meta.marketCapUsd <= 0 || meta.priceUsd <= 0) && (!offlineMode || swap.quoteSymbol)) {
+      const chainInfo = smartMoneyCore.CHAINS[swap.chain];
+      const quoteUsdPrice = await quotePrices.getUsdPrice(swap.quoteSymbol || chainInfo?.nativeSymbol).catch(() => 0);
+      const val = smartMoneyCore.estimateSwapValuation({
+        dexPriceUsd: meta.priceUsd,
+        dexMarketCapUsd: meta.marketCapUsd,
+        tokenAmount: tokenAmountNum,
+        totalSupply: meta.totalSupply,
+        quoteAmount: swap.quoteAmount,
+        quoteUsdPrice,
+        spotPriceQuote: swap.spotPriceQuote
+      });
+      if (val.priceUsd > 0 && meta.priceUsd <= 0) {
+        meta.priceUsd = val.priceUsd;
+        meta.priceText = caCore.formatUsdPrice(val.priceUsd);
+      }
+      if (val.marketCapUsd > 0 && meta.marketCapUsd <= 0) {
+        meta.marketCapUsd = val.marketCapUsd;
+        meta.marketCapText = caCore.formatCompactUsd(val.marketCapUsd);
+      }
+    }
+
     return meta;
   }
 
@@ -295,6 +390,7 @@ function createSmartMoneyService({
       chain: swap.chain,
       chainName: chainInfo?.name || swap.chain.toUpperCase(),
       side: swap.side,
+      launchpad: swap.launchpad || '',
       walletId: wallet.id,
       walletAddress: wallet.address,
       walletLabel: wallet.label,
@@ -306,8 +402,8 @@ function createSmartMoneyService({
       tokenAmountText,
       quoteSymbol: swap.quoteSymbol || chainInfo?.nativeSymbol || '',
       quoteAmountText,
-      priceText: meta?.priceText || '',
-      marketCapText: meta?.marketCapText || '',
+      priceText: meta?.priceText && meta.priceText !== '-' ? meta.priceText : '',
+      marketCapText: meta?.marketCapText && meta.marketCapText !== '-' ? meta.marketCapText : '',
       txHash: swap.txHash,
       gmgnUrl: smartMoneyCore.gmgnTokenUrl(swap.chain, swap.tokenAddress),
       explorerUrl: smartMoneyCore.txExplorerUrl(swap.chain, swap.txHash),
@@ -353,7 +449,7 @@ function createSmartMoneyService({
       if (!running || !receipt || !tx) return;
 
       const walletMap = chainWatchers.get(chain)?.walletMap;
-      const latestWallets = walletMap ? null : getEnabledWallets().filter(w => w.chain === chain);
+      const latestWallets = walletMap ? null : getEnabledWallets().filter(w => w.chain !== 'sol');
       for (const addr of targets) {
         const key = `${chain}:${txHash.toLowerCase()}:${addr}`;
         recordSeen(key);
@@ -361,7 +457,7 @@ function createSmartMoneyService({
         if (!wallet) continue;
         const swap = smartMoneyCore.parseEvmReceiptSwap({ chain, walletAddress: addr, tx, receipt });
         if (!swap) continue;
-        const meta = await fetchTokenMeta(chain, swap.tokenAddress);
+        const meta = await resolveSwapMeta(swap, await fetchTokenMeta(chain, swap.tokenAddress));
         if (!running) return;
         pushSwapEvent(swap, wallet, meta);
       }
@@ -411,7 +507,7 @@ function createSmartMoneyService({
         return;
       }
 
-      const meta = await fetchTokenMeta('sol', swap.tokenAddress);
+      const meta = await resolveSwapMeta(swap, await fetchTokenMeta('sol', swap.tokenAddress));
       if (!running) return;
       pushSwapEvent(swap, wallet, meta);
     } finally {
@@ -660,9 +756,19 @@ function createSmartMoneyService({
     }
 
     const grouped = new Map();
+    const evmWallets = [];
+    const solWallets = [];
     for (const wallet of getEnabledWallets()) {
-      if (!grouped.has(wallet.chain)) grouped.set(wallet.chain, []);
-      grouped.get(wallet.chain).push(wallet);
+      if (wallet.chain === 'sol') solWallets.push(wallet);
+      else evmWallets.push(wallet);
+    }
+    if (evmWallets.length) {
+      for (const evmChain of getActiveEvmChains()) {
+        grouped.set(evmChain, evmWallets);
+      }
+    }
+    if (solWallets.length) {
+      grouped.set('sol', solWallets);
     }
 
     for (const ch of [...chainWatchers.keys()]) {
@@ -745,42 +851,65 @@ function createSmartMoneyService({
     return getState();
   }
 
+  const SAMPLE_EVM_TOKENS = {
+    bsc: { address: '0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', symbol: 'CAKE', name: 'PancakeSwap', priceText: '$2.31', marketCapText: '$680M', quoteAmountText: '6.2' },
+    eth: { address: '0x6982508145454ce325ddbe47a25d4ec3d2311933', symbol: 'PEPE', name: 'Pepe', priceText: '$0.000018', marketCapText: '$7.5B', quoteAmountText: '1.8' },
+    base: { address: '0x532f27101965dd16442e59d40670faf5ebb142e4', symbol: 'BRETT', name: 'Brett', priceText: '$0.14', marketCapText: '$1.4B', quoteAmountText: '1.2' },
+    hyperevm: { address: '0x5555555555555555555555555555555555555555', symbol: 'PURR', name: 'Purr', priceText: '$0.38', marketCapText: '$220M', quoteAmountText: '45' },
+    robinhood: { address: '0x0bd7d308f8e1639fab988df18a8011f41eacad73', symbol: 'HOODMEME', name: 'Robinhood Meme', priceText: '$0.042', marketCapText: '$18M', quoteAmountText: '0.8' },
+    elysium: { address: '0xba876237b0f021a6c6d852d6c26e107997cc5e81', symbol: 'MONTRA', name: 'Montra', priceText: '$0.095', marketCapText: '$24M', quoteAmountText: '30' },
+    xlayer: { address: '0xe538905cf8410324e03a5a23c1c177a474d59b2b', symbol: 'OKDOG', name: 'X Layer Meme', priceText: '$0.015', marketCapText: '$12M', quoteAmountText: '25' },
+    arbitrum: { address: '0x912ce59144191c1204e64559fe8253a0e49e6548', symbol: 'ARB', name: 'Arbitrum', priceText: '$0.92', marketCapText: '$3.8B', quoteAmountText: '1.5' }
+  };
+
   function emitSampleEvent(side = 'buy') {
     const cleanSide = side === 'sell' ? 'sell' : 'buy';
     const wallets = smartMoneyCore.sanitizeWallets(getSettings?.()?.smartMoneyWallets);
     const chosen = wallets[0] || {
       id: 'demo-wallet',
-      chain: 'bsc',
+      chain: 'evm',
       address: '0x000000000000000000000000000000000000dead',
       label: '榜一聪明钱',
       color: '#e11d48'
     };
     const isSol = chosen.chain === 'sol';
-    const chain = chosen.chain;
-    const tokenAddress = isSol
-      ? 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
-      : '0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82';
+    const evmChains = getActiveEvmChains();
+    const chain = isSol ? 'sol' : evmChains[sampleChainIdx++ % evmChains.length];
+    const sampleMeta = isSol
+      ? {
+          address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+          symbol: 'JUP',
+          name: 'Jupiter',
+          priceText: '$0.842',
+          marketCapText: '$1.14B',
+          tokenAmountText: '12.5K',
+          quoteAmountText: '18.5'
+        }
+      : {
+          tokenAmountText: '8.42K',
+          ...(SAMPLE_EVM_TOKENS[chain] || SAMPLE_EVM_TOKENS.bsc)
+        };
     const evt = {
       id: `demo-${cleanSide}-${now()}-${Math.random().toString(36).slice(2, 7)}`,
       demo: true,
       chain,
-      chainName: smartMoneyCore.CHAINS[chain]?.name || 'BSC',
+      chainName: smartMoneyCore.CHAINS[chain]?.name || chain.toUpperCase(),
       side: cleanSide,
       walletId: chosen.id,
       walletAddress: chosen.address,
       walletLabel: chosen.label,
       walletColor: chosen.color,
       walletSound: chosen.sound || '',
-      tokenAddress,
-      tokenSymbol: isSol ? 'JUP' : 'CAKE',
-      tokenName: isSol ? 'Jupiter' : 'PancakeSwap',
-      tokenAmountText: isSol ? '12.5K' : '8.42K',
-      quoteSymbol: isSol ? 'SOL' : (smartMoneyCore.CHAINS[chain]?.nativeSymbol || 'BNB'),
-      quoteAmountText: isSol ? '18.5' : '6.2',
-      priceText: isSol ? '$0.842' : '$2.31',
-      marketCapText: isSol ? '$1.14B' : '$680M',
+      tokenAddress: sampleMeta.address,
+      tokenSymbol: sampleMeta.symbol,
+      tokenName: sampleMeta.name,
+      tokenAmountText: sampleMeta.tokenAmountText,
+      quoteSymbol: isSol ? 'SOL' : (smartMoneyCore.CHAINS[chain]?.nativeSymbol || 'ETH'),
+      quoteAmountText: sampleMeta.quoteAmountText,
+      priceText: sampleMeta.priceText,
+      marketCapText: sampleMeta.marketCapText,
       txHash: 'demo-tx',
-      gmgnUrl: smartMoneyCore.gmgnTokenUrl(chain, tokenAddress),
+      gmgnUrl: smartMoneyCore.gmgnTokenUrl(chain, sampleMeta.address),
       explorerUrl: '',
       timestampMs: now()
     };

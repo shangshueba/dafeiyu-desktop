@@ -401,6 +401,10 @@
           <button type="button" id="sm-demo-sell" class="secondary magnetic-btn" data-i18n="sm.demoSell">演示卖出提醒</button>
           <button type="button" class="ghost-btn" data-goto="settings" data-i18n="news.soundShortcut">提示音与音量设置 →</button>
         </div>
+        <div class="sm-evm-chains-bar" id="sm-evm-chains-bar">
+          <span class="sm-evm-chains-label" data-i18n="sm.evmChainsLabel">EVM 监控公链（所有 0x 地址通用）</span>
+          <div class="sm-evm-chains-pills" id="sm-evm-chains-pills"></div>
+        </div>
       </div>
 
       <div class="two-col-grid">
@@ -418,11 +422,8 @@
               <div class="form-grid-2">
                 <label><span data-i18n="sm.chainLabel">公链网络</span>
                   <select id="sm-chain-select">
-                    <option value="bsc">BSC</option>
+                    <option value="evm" data-i18n="sm.chainEvmAll">EVM（全链通用）</option>
                     <option value="sol">Solana</option>
-                    <option value="eth">Ethereum</option>
-                    <option value="base">Base</option>
-                    <option value="arbitrum">Arbitrum</option>
                   </select>
                 </label>
                 <label><span data-i18n="sm.remarkLabel">备注名字</span>
@@ -430,7 +431,7 @@
                 </label>
               </div>
               <label class="setting-block"><span data-i18n="sm.addressLabel">钱包地址（支持自动识别）</span>
-                <input id="sm-address-input" spellcheck="false" data-i18n-placeholder="sm.addressPh" placeholder="粘贴 0x... (BSC/ETH/Base/Arbitrum) 或 Solana 地址">
+                <input id="sm-address-input" spellcheck="false" data-i18n-placeholder="sm.addressPh" placeholder="粘贴 0x... (EVM 全链通用) 或 Solana 地址">
               </label>
               <div class="setting-block">
                 <span class="sm-color-label" data-i18n="sm.colorLabel">名字字体颜色</span>
@@ -458,13 +459,7 @@
               <span id="sm-import-preview" class="microcopy" data-i18n="sm.importPreviewEmpty">支持 GMGN 一键导出 JSON 与文本格式，自动区分 EVM / Solana</span>
             </div>
             <textarea id="sm-import-text" rows="5" spellcheck="false" data-i18n-placeholder="sm.importPastePh" placeholder="粘贴 GMGN 导出的 JSON 数组，或每行一个 地址:备注 / 地址,备注…"></textarea>
-            <div class="sm-import-chains" id="sm-import-evm-chains">
-              <span class="sm-import-chains-label" data-i18n="sm.importEvmChains">EVM 地址导入到链</span>
-              <label><input type="checkbox" value="bsc" checked><span>BSC</span></label>
-              <label><input type="checkbox" value="eth"><span>ETH</span></label>
-              <label><input type="checkbox" value="base"><span>Base</span></label>
-              <label><input type="checkbox" value="arbitrum"><span>Arbitrum</span></label>
-            </div>
+            <p class="microcopy sm-import-evm-note" data-i18n="sm.importEvmHint">所有导入的 EVM (0x...) 地址自动通用，并监听上方已开启的全部 EVM 公链</p>
             <div class="sound-picker-block">
               <label for="sm-import-sound-select" data-i18n="sm.importSoundLabel">导入地址音效</label>
               <div class="sound-picker-row">

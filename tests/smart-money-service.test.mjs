@@ -69,6 +69,7 @@ test('smart-money-service: processes EVM WS swap log once, enriches token metada
     WebSocketClass: FakeWs,
     getSettings: () => ({
       smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
       smartMoneyWallets: [{
         id: 'sm-bsc',
         chain: 'bsc',
@@ -197,7 +198,7 @@ test('smart-money-service: chunks >100 EVM wallet subscriptions without hitting 
   const service = createSmartMoneyService({
     historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
     WebSocketClass: FakeWs,
-    getSettings: () => ({ smartMoneyEnabled: true, smartMoneyWallets: wallets })
+    getSettings: () => ({ smartMoneyEnabled: true, smartMoneyEvmChains: ['bsc'], smartMoneyWallets: wallets })
   });
   t.after(() => service.stop());
 
@@ -234,6 +235,7 @@ test('smart-money-service: reconnect() tears down dead socket and opens fresh WS
     WebSocketClass: FakeWs,
     getSettings: () => ({
       smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
       smartMoneyWallets: [{ id: 'w1', chain: 'bsc', address: WALLET, label: 'Test', color: '#e11d48', enabled: true }]
     })
   });
@@ -434,4 +436,221 @@ test('smart-money-service: heartbeat watchdog terminates silent WS and schedules
   service.start();
   await new Promise(r => setTimeout(r, 85));
   assert.equal(sockets[0].readyState, 3);
+});
+
+test('smart-money-service: universal EVM wallet monitors all 7 enabled EVM chains simultaneously', async t => {
+  const sockets = [];
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send() {}
+    terminate() { this.readyState = 3; this.emit('close'); }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    persistDebounceMs: 0,
+    WebSocketClass: FakeWs,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyWallets: [{ id: 'sm-evm-1', chain: 'evm', address: WALLET, label: '通用鲸', color: '#2563eb', enabled: true }]
+    }),
+    fetcher: async (url, init) => {
+      if (String(url).includes('dexscreener.com')) {
+        return { ok: true, json: async () => ({ pairs: [] }) };
+      }
+      const rpc = JSON.parse(init.body);
+      if (rpc.method === 'eth_getTransactionReceipt') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              transactionHash: '0xtxxlayer1',
+              status: '0x1',
+              logs: [{
+                address: TOKEN,
+                topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(ROUTER), SM.padAddressTopic(WALLET)],
+                data: '0x' + (200n * 10n ** 18n).toString(16).padStart(64, '0')
+              }]
+            }
+          })
+        };
+      }
+      if (rpc.method === 'eth_getTransactionByHash') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              hash: '0xtxxlayer1',
+              from: WALLET,
+              to: ROUTER,
+              value: '0x' + (5000000000000000000n).toString(16),
+              input: '0x7ff36ab5'
+            }
+          })
+        };
+      }
+      if (rpc.method === 'eth_call') {
+        return { ok: true, json: async () => ({ result: '0x' + (18).toString(16).padStart(64, '0') }) };
+      }
+      return { ok: true, json: async () => ({ result: null }) };
+    }
+  });
+  t.after(() => service.stop());
+
+  const pushed = [];
+  service.on('event', e => pushed.push(e));
+  service.start();
+  await new Promise(r => setTimeout(r, 25));
+
+  const status = service.getStatus();
+  assert.deepEqual(status.activeChains, ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer']);
+  assert.equal(status.connectedChains, 7);
+  assert.equal(sockets.length, 7);
+
+  await service.processEvmTx('xlayer', '0xtxxlayer1', [WALLET]);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].chain, 'xlayer');
+  assert.equal(pushed[0].chainName, 'X Layer');
+  assert.equal(pushed[0].quoteSymbol, 'OKB');
+  assert.equal(pushed[0].quoteAmountText, '5');
+  assert.equal(pushed[0].gmgnUrl, `https://gmgn.ai/xlayer/token/${TOKEN}`);
+});
+
+test('smart-money-service: computes inner-pool FDV & price via on-chain totalSupply when DexScreener lacks fdv/pairs', async t => {
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor() { super(); this.readyState = 1; queueMicrotask(() => this.emit('open')); }
+    send() {}
+    terminate() { this.readyState = 3; this.emit('close'); }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    persistDebounceMs: 0,
+    WebSocketClass: FakeWs,
+    quotePriceService: { getUsdPrice: async sym => (sym === 'BNB' ? 600 : (sym === 'SOL' ? 80 : 1)) },
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
+      smartMoneyWallets: [
+        { id: 'w-evm', chain: 'evm', address: WALLET, label: '西瓜', color: '#0891b2', enabled: true },
+        { id: 'w-sol', chain: 'sol', address: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', label: 'SolInner', color: '#2563eb', enabled: true }
+      ]
+    }),
+    fetcher: async (url, init) => {
+      if (String(url).includes('dexscreener.com')) {
+        // Reproduce exact DexScreener inner-pool case where priceUsd & fdv are missing
+        return {
+          ok: true,
+          json: async () => ({
+            pairs: [{
+              chainId: 'bsc',
+              dexId: 'fourmeme',
+              baseToken: { address: TOKEN, symbol: 'EMOTES', name: 'X Emotes' },
+              quoteToken: { symbol: 'WBNB' },
+              priceUsd: null,
+              fdv: null
+            }]
+          })
+        };
+      }
+      const rpc = JSON.parse(init.body);
+      if (rpc.method === 'eth_getTransactionReceipt') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              transactionHash: '0xinner1',
+              status: '0x1',
+              logs: [{
+                address: TOKEN,
+                topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(ROUTER), SM.padAddressTopic(WALLET)],
+                // Bought 5,000,000 tokens (0.5% of 1B supply) for 0.25 BNB ($150) -> implied FDV $30K!
+                data: '0x' + (5000000n * 10n ** 18n).toString(16).padStart(64, '0')
+              }]
+            }
+          })
+        };
+      }
+      if (rpc.method === 'eth_getTransactionByHash') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              hash: '0xinner1',
+              from: WALLET,
+              to: ROUTER,
+              value: '0x' + (250000000000000000n).toString(16), // 0.25 BNB
+              input: '0x12345678'
+            }
+          })
+        };
+      }
+      if (rpc.method === 'eth_call') {
+        const callData = rpc.params?.[0]?.data;
+        if (callData === '0x313ce567') {
+          return { ok: true, json: async () => ({ result: '0x' + (18).toString(16).padStart(64, '0') }) };
+        }
+        if (callData === '0x18160ddd') {
+          // 1,000,000,000 * 10^18 totalSupply
+          return { ok: true, json: async () => ({ result: '0x' + (1000000000n * 10n ** 18n).toString(16).padStart(64, '0') }) };
+        }
+        return { ok: true, json: async () => ({ result: '0x' }) };
+      }
+      if (rpc.method === 'getTransaction') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              blockTime: 1796149000,
+              transaction: { message: { accountKeys: [{ pubkey: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', signer: true }, '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'] } },
+              meta: {
+                err: null,
+                fee: 5000,
+                preBalances: [2_000_000_000, 0],
+                postBalances: [999_995_000, 0], // spent 1 SOL ($80)
+                preTokenBalances: [],
+                postTokenBalances: [{ owner: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', mint: 'MintInner111111111111111111111111111111111', uiTokenAmount: { uiAmountString: '2000000' } }] // 2M tokens
+              }
+            }
+          })
+        };
+      }
+      if (rpc.method === 'getTokenSupply') {
+        return {
+          ok: true,
+          json: async () => ({ result: { value: { amount: '1000000000000000', decimals: 6, uiAmount: 1000000000, uiAmountString: '1000000000' } } })
+        };
+      }
+      return { ok: true, json: async () => ({ result: null }) };
+    }
+  });
+  t.after(() => service.stop());
+
+  const pushed = [];
+  service.on('event', e => pushed.push(e));
+  service.start();
+  await new Promise(r => setTimeout(r, 20));
+
+  await service.processEvmTx('bsc', '0xinner1', [WALLET]);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].tokenSymbol, 'EMOTES');
+  assert.equal(pushed[0].marketCapText, '$30.0K');
+  assert.notEqual(pushed[0].priceText, '');
+  assert.notEqual(pushed[0].priceText, '-');
+
+  await service.processSolanaTx('sigSolInner1', '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin');
+  assert.equal(pushed.length, 2);
+  assert.equal(pushed[1].launchpad, 'Pump.fun');
+  assert.equal(pushed[1].marketCapText, '$40.0K'); // 1 SOL ($80) for 2M of 1B -> $40K FDV
+  assert.notEqual(pushed[1].priceText, '-');
 });

@@ -23,6 +23,17 @@
     heyi: '../../../assets/icons/avatar-heyi.png',
     elon: '../../../assets/icons/avatar-elon.png'
   };
+  const CHAIN_ICONS = {
+    bsc: '../../../assets/icons/chains/bsc.png',
+    sol: '../../../assets/icons/chains/sol.png',
+    eth: '../../../assets/icons/chains/eth.png',
+    base: '../../../assets/icons/chains/base.png',
+    hyperevm: '../../../assets/icons/chains/hyperevm.png',
+    robinhood: '../../../assets/icons/chains/robinhood.png',
+    elysium: '../../../assets/icons/chains/elysium.png',
+    xlayer: '../../../assets/icons/chains/xlayer.png',
+    arbitrum: '../../../assets/icons/chains/arbitrum.png'
+  };
 
   const world = document.getElementById('pet-world');
   const petBox = document.getElementById('pet-box');
@@ -746,8 +757,17 @@
     const isBuy = evt.side !== 'sell';
     bubble.classList.add('rich-bubble', 'smart-money-bubble', isBuy ? 'sm-buy' : 'sm-sell');
 
-    const dot = document.createElement('span');
-    dot.className = `live-dot ${isBuy ? '' : 'urgent'}`;
+    const chainIconUrl = CHAIN_ICONS[String(evt.chain || '').toLowerCase()] || '';
+    let leadEl;
+    if (chainIconUrl) {
+      leadEl = document.createElement('img');
+      leadEl.className = 'sm-chain-icon';
+      leadEl.src = chainIconUrl;
+      leadEl.alt = evt.chainName || evt.chain || '';
+    } else {
+      leadEl = document.createElement('span');
+      leadEl.className = `live-dot ${isBuy ? '' : 'urgent'}`;
+    }
 
     const chainPill = document.createElement('span');
     chainPill.className = 'sm-chain-pill';
@@ -760,7 +780,7 @@
     const timeSpan = document.createElement('span');
     timeSpan.textContent = new Date(evt.timestampMs || Date.now()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-    bubbleHead.replaceChildren(dot, chainPill, sidePill, timeSpan);
+    bubbleHead.replaceChildren(leadEl, chainPill, sidePill, timeSpan);
     if (smartMoneyQueue.length > 1) {
       const dots = document.createElement('span');
       dots.className = 'pagination-dots';
@@ -801,9 +821,11 @@
     const tradeVal = evt.quoteAmountText
       ? `${evt.quoteAmountText} ${evt.quoteSymbol}`
       : `${evt.tokenAmountText || ''} ${evt.tokenSymbol || ''}`.trim() || '-';
-    const tokenStatLabel = evt.marketCapText ? tr('ca.statFdv') : tr('sm.statToken');
-    const tokenStatVal = evt.marketCapText
-      ? (evt.priceText ? `${evt.marketCapText} · ${evt.priceText}` : evt.marketCapText)
+    const cleanMc = evt.marketCapText && evt.marketCapText !== '-' ? evt.marketCapText : '';
+    const cleanPrice = evt.priceText && evt.priceText !== '-' ? evt.priceText : '';
+    const tokenStatLabel = cleanMc ? tr('ca.statFdv') : tr('sm.statToken');
+    const tokenStatVal = cleanMc
+      ? (cleanPrice ? `${cleanMc} · ${cleanPrice}` : cleanMc)
       : (`${evt.tokenAmountText || ''} ${evt.tokenSymbol || ''}`.trim() || (SmartMoney?.shortAddress?.(evt.tokenAddress) || '-'));
 
     for (const [label, value] of [
@@ -1028,19 +1050,11 @@
   });
 
   bubbleClose.addEventListener('click', () => {
-    if (activeBubbleMode === 'smartmoney' && smartMoneyQueue.length) {
-      smartMoneyQueue.shift();
-      if (smartMoneyQueue.length) {
-        showCurrentSmartMoneyBubble();
-        return;
-      }
-    }
-    if (activeBubbleMode === 'news' && newsQueue.length) {
-      const cur = newsQueue.shift();
-      API.markNewsRead(cur.item.id).catch(() => {});
-      if (newsQueue.length) {
-        showCurrentNewsBubble();
-        return;
+    smartMoneyQueue.length = 0;
+    if (newsQueue.length) {
+      const dismissed = newsQueue.splice(0, newsQueue.length);
+      for (const entry of dismissed) {
+        if (entry?.item?.id) API.markNewsRead(entry.item.id).catch(() => {});
       }
     }
     stopFinance();

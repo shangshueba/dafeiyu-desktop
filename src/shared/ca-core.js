@@ -10,6 +10,8 @@
     arbitrum: 'arbitrum',
     tron: 'tron',
     hyperevm: 'hyperevm',
+    robinhood: 'robinhood',
+    elysium: 'elysium',
     monad: 'monad',
     xlayer: 'xlayer'
   });
@@ -22,6 +24,8 @@
     arbitrum: 'Arbitrum',
     tron: 'Tron',
     hyperevm: 'HyperEVM',
+    robinhood: 'Robinhood',
+    elysium: 'Elysium',
     monad: 'Monad',
     xlayer: 'X Layer'
   });

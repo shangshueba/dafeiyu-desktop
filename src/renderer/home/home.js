@@ -16,6 +16,17 @@
     heyi: '../../../assets/icons/avatar-heyi.png',
     elon: '../../../assets/icons/avatar-elon.png'
   };
+  const CHAIN_ICONS = {
+    bsc: '../../../assets/icons/chains/bsc.png',
+    sol: '../../../assets/icons/chains/sol.png',
+    eth: '../../../assets/icons/chains/eth.png',
+    base: '../../../assets/icons/chains/base.png',
+    hyperevm: '../../../assets/icons/chains/hyperevm.png',
+    robinhood: '../../../assets/icons/chains/robinhood.png',
+    elysium: '../../../assets/icons/chains/elysium.png',
+    xlayer: '../../../assets/icons/chains/xlayer.png',
+    arbitrum: '../../../assets/icons/chains/arbitrum.png'
+  };
 
   const $ = id => document.getElementById(id);
 
@@ -1017,8 +1028,8 @@
     if (!val || !SmartMoney) return;
     if (SmartMoney.isValidAddress('sol', val)) {
       $('sm-chain-select').value = 'sol';
-    } else if (/^0x[0-9a-fA-F]{40}$/.test(val) && $('sm-chain-select').value === 'sol') {
-      $('sm-chain-select').value = 'bsc';
+    } else if (/^0x[0-9a-fA-F]{40}$/.test(val)) {
+      $('sm-chain-select').value = 'evm';
     }
   });
   $('sm-sound-select')?.addEventListener('change', e => previewSoundId(e.target.value, { silentNone: true }));
@@ -1037,10 +1048,68 @@
   });
 
   function getSelectedImportEvmChains() {
-    const box = $('sm-import-evm-chains');
-    if (!box) return ['bsc'];
-    const checked = [...box.querySelectorAll('input[type="checkbox"]:checked')].map(el => el.value);
-    return checked.length ? checked : ['bsc'];
+    return SmartMoney?.sanitizeEvmChains
+      ? SmartMoney.sanitizeEvmChains(settings.smartMoneyEvmChains)
+      : ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer'];
+  }
+
+  function renderSmartMoneyEvmChains() {
+    const wrap = $('sm-evm-chains-pills');
+    if (!wrap || !SmartMoney?.DEFAULT_EVM_CHAINS) return;
+    const enabledSet = new Set(getSelectedImportEvmChains());
+    const chainStatuses = smartMoneyState.status?.chainStatuses || {};
+    wrap.replaceChildren();
+    for (const chainId of SmartMoney.DEFAULT_EVM_CHAINS) {
+      const info = SmartMoney.CHAINS?.[chainId];
+      if (!info) continue;
+      const active = enabledSet.has(chainId);
+      const wsSt = chainStatuses[chainId] || '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sm-chain-toggle-pill${active ? ' active' : ''}`;
+      btn.dataset.chainId = chainId;
+
+      if (CHAIN_ICONS[chainId]) {
+        const img = document.createElement('img');
+        img.className = 'sm-chain-icon';
+        img.src = CHAIN_ICONS[chainId];
+        img.alt = info.name;
+        btn.append(img);
+      }
+
+      const lbl = document.createElement('span');
+      lbl.textContent = info.name;
+      btn.append(lbl);
+
+      if (active && wsSt) {
+        const statusDot = document.createElement('i');
+        statusDot.className = `sm-chain-ws-dot ${wsSt}`;
+        statusDot.title = wsSt;
+        btn.append(statusDot);
+      }
+
+      btn.addEventListener('click', async () => {
+        const nextSet = new Set(getSelectedImportEvmChains());
+        if (nextSet.has(chainId)) {
+          if (nextSet.size <= 1) {
+            toast(tr('sm.evmChainMinOne'), true);
+            return;
+          }
+          nextSet.delete(chainId);
+        } else {
+          nextSet.add(chainId);
+        }
+        const ordered = SmartMoney.DEFAULT_EVM_CHAINS.filter(c => nextSet.has(c));
+        try {
+          const res = await API.updateSettings({ smartMoneyEvmChains: ordered });
+          applyStatePayload(res);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+
+      wrap.append(btn);
+    }
   }
 
   let smImportPreviewTimer = 0;
@@ -1205,7 +1274,7 @@
       // Chain badge
       const chainTag = document.createElement('span');
       chainTag.className = 'sm-chain-tag';
-      chainTag.textContent = wallet.chain === 'sol' ? 'SOL' : (SmartMoney?.CHAINS?.[wallet.chain]?.name || wallet.chain.toUpperCase());
+      chainTag.textContent = wallet.chain === 'sol' ? 'SOL' : 'EVM';
 
       // 2. Wallet Address
       const addrEl = document.createElement('code');
@@ -1393,6 +1462,14 @@
 
       const top = document.createElement('div');
       top.className = 'news-item-top';
+      const chainIconUrl = CHAIN_ICONS[String(evt.chain || '').toLowerCase()] || '';
+      if (chainIconUrl) {
+        const iconImg = document.createElement('img');
+        iconImg.className = 'sm-chain-icon';
+        iconImg.src = chainIconUrl;
+        iconImg.alt = evt.chainName || evt.chain || '';
+        top.append(iconImg);
+      }
       const chainTag = document.createElement('span');
       chainTag.className = 'sm-chain-tag';
       chainTag.textContent = evt.chainName || evt.chain;
@@ -1414,10 +1491,11 @@
       const verb = document.createTextNode(` ${evt.side === 'sell' ? tr('sm.actionSell') : tr('sm.actionBuy')} `);
       const symEl = document.createElement('strong');
       symEl.textContent = evt.tokenSymbol;
+      const cleanMc = evt.marketCapText && evt.marketCapText !== '-' ? evt.marketCapText : '';
       const details = [
         evt.quoteAmountText ? `${evt.quoteAmountText} ${evt.quoteSymbol}` : '',
         evt.tokenAmountText ? `${evt.tokenAmountText} ${evt.tokenSymbol}` : '',
-        evt.marketCapText ? `FDV ${evt.marketCapText}` : ''
+        cleanMc ? `FDV ${cleanMc}` : ''
       ].filter(Boolean).join(' · ');
       title.append(nameEl, verb, symEl);
       if (details) {
@@ -1463,6 +1541,7 @@
 
   function renderSmartMoney() {
     renderSmartMoneyStatus();
+    renderSmartMoneyEvmChains();
     renderSmartMoneyWallets(true);
     renderSmartMoneyEvents();
     syncSmColorUi($('sm-color-input')?.value);

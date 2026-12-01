@@ -19,6 +19,7 @@ test('core: sanitizes settings with safe bounds and defaults', () => {
   assert.equal(defaults.alertSound, 'coin');
   assert.equal(defaults.smartMoneySound, 'siren');
   assert.equal(defaults.smartMoneyEnabled, true);
+  assert.deepEqual(defaults.smartMoneyEvmChains, ['bsc', 'eth', 'base', 'hyperevm', 'robinhood', 'elysium', 'xlayer']);
   assert.deepEqual(defaults.smartMoneyWallets, []);
 
   const s = core.sanitizeSettings({
