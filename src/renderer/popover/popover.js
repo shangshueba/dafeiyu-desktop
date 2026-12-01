@@ -8,6 +8,7 @@
   const $ = id => document.getElementById(id);
 
   const EN_SKIN_NAMES = {
+    naiwa: 'Naiwa',
     cz: 'CZ',
     heyi: 'Yi He',
     musk: 'Elon Musk',

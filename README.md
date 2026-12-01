@@ -1,6 +1,6 @@
-# 大肥鱼桌面版（Dafeiyu Desktop）v1.2.0
+# 大肥鱼桌面版（Dafeiyu Desktop）v1.3.0
 
-> 跨平台透明桌面陪伴宠 · 6 套高精内置皮肤 · 方程式新闻实时快讯 · 币安行情哨兵 · 剪贴板 CA 速查 · GMGN / 币安只读小账本（支持 macOS & Windows）
+> 跨平台透明桌面陪伴宠 · 7 套高精内置皮肤 · 方程式新闻实时快讯 · 币安行情哨兵 · 剪贴板 CA 速查 · GMGN / 币安只读小账本（支持 macOS & Windows）
 
 [![Release](https://img.shields.io/github/v/release/shangshueba/dafeiyu-desktop?label=Release)](https://github.com/shangshueba/dafeiyu-desktop/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-blue)](https://github.com/shangshueba/dafeiyu-desktop/releases/latest)
@@ -18,8 +18,9 @@
 **大肥鱼桌面版** 是一款基于 Electron 构建的开源跨平台桌宠工具，为链上冲狗玩家与二级交易者提供轻量、不打扰、可直达核心信息面的桌面陪伴体验：
 
 - 保留「大肥鱼」v0.1 原画分层立绘与 WebGL 局部网格骨骼（60 FPS 物理晃尾、眼神追随、呆毛轻摆与经典“叽”音效）。
-- 内置 **6 套高精主题皮肤**（大肥鱼、CZ、一姐、老马、皮衣黄、懂王），并支持导入符合 `4×3` 图集规范的自定义皮肤包。
+- 内置 **7 套高精主题皮肤**（大肥鱼、奶蛙、CZ、一姐、老马、皮衣黄、懂王），并支持导入符合 `4×3` 图集规范的自定义皮肤包。
 - 开箱即用：行情、快讯、CA 速查均无需填写任何 API Key；如需要查看个人资产与盈亏，可按需配置**只读权限**的 Binance 或 GMGN API。
+- **v1.3.0 更新**：全新内置 **「奶蛙」** 高精皮肤（12 套动作图集、奶油黄气泡主题、专属台词与蛙鸣点击音效）；同时加固聪明钱实时监控防漏报机制（新增 WebSocket 静默断流心跳看门狗、RPC 节点延迟重试且不再永久拉黑未就绪交易、优化聚合路由交易识别，并在系统休眠/解锁后自动重连）。
 - **v1.2.0 更新**：全面升级聪明钱追踪的大名单体验——单行紧凑列表（支持 EVM / SOL 切换与备注/地址搜索，容量提升至 1000 地址并采用 EVM 分片/Solana 分批 WS 订阅）、一键导入 GMGN 导出格式、扩充至 20 种差异化提醒音效并支持按地址单独配置（切换即自动试听）、弹窗与动态卡片「去 GMGN」绿色按钮与「复制 CA」黄色按钮区分。
 - **v1.1.1 更新**：彻底屏蔽第三方批量钓鱼空投、假冒 Transfer 投毒与粉尘转账，防止聪明钱监控把他人强转的诈骗币误报为买入。
 - **v1.1.0 更新**：全新上线 **聪明钱实时追踪**（免 API Key 直连 EVM 四链与 Solana WebSocket），支持钱包备注名与自定义字体颜色、第一时间识别买入/卖出并弹窗、标明公链与代币并一键跳转到 GMGN 代币详情页；支持聪明钱独立提示音设置。
@@ -58,10 +59,10 @@
 
 | 系统 / 架构 | 推荐安装包 | 说明 |
 | --- | --- | --- |
-| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.2.0-mac-arm64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.2.0-mac-arm64.zip`） |
-| **macOS (Intel 芯片)** | `dafeiyu-1.2.0-mac-x64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.2.0-mac-x64.zip`） |
-| **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.2.0-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
-| **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.2.0-win-portable.exe` | 免安装单文件，双击即可运行 |
+| **macOS (Apple Silicon M1–M4)** | `dafeiyu-1.3.0-mac-arm64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.3.0-mac-arm64.zip`） |
+| **macOS (Intel 芯片)** | `dafeiyu-1.3.0-mac-x64.dmg` | Apple 官方签名与公证，推荐安装镜像（也提供 `dafeiyu-1.3.0-mac-x64.zip`） |
+| **Windows 10 / 11 (64 位 安装版)** | `dafeiyu-1.3.0-win-setup.exe` | NSIS 安装向导，支持自选安装目录、桌面与开始菜单快捷方式 |
+| **Windows 10 / 11 (64 位 绿色便携版)** | `dafeiyu-1.3.0-win-portable.exe` | 免安装单文件，双击即可运行 |
 | **完整性校验** | `SHA256SUMS.txt` | 所有构建产物的 SHA-256 校验清单 |
 
 ### macOS 安装与首次打开指引

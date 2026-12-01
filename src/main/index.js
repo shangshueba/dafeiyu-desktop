@@ -584,6 +584,10 @@ app.whenReady().then(async () => {
     systemPowerPaused = false;
     idlePowerPaused = false;
     syncPowerPauseState();
+    const smStatus = smartMoneyService.getStatus();
+    if (smStatus.enabled && smStatus.watchedCount > 0 && smStatus.wsStatus !== 'connected') {
+      smartMoneyService.reconnect();
+    }
     if (!SMOKE_MODE && getSettings().enabled) {
       petManager.ensureAlive();
       petManager.reclamp();
@@ -920,7 +924,7 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
 
     const skinCards = [...document.querySelectorAll('#skins-grid .skin-card')];
     const skinCardNames = skinCards.map(c => c.querySelector('.skin-name')?.textContent.trim() || '');
-    const allSkinCardsClean = skinCards.length >= 6 && skinCards.every(card => {
+    const allSkinCardsClean = skinCards.length >= 7 && skinCards.every(card => {
       const frame = card.querySelector('.skin-avatar-wrap .sprite-frame');
       const title = card.querySelector('.skin-name')?.textContent.trim() || '';
       return Boolean(
@@ -931,7 +935,7 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
         title.length > 0
       );
     });
-    const expectedOrder = ['大肥鱼', 'CZ', '一姐', '老马', '皮衣黄', '懂王'];
+    const expectedOrder = ['大肥鱼', '奶蛙', 'CZ', '一姐', '老马', '皮衣黄', '懂王'];
     const skinOrderMatches = expectedOrder.every((name, idx) => skinCardNames[idx] === name);
 
     const updBtn = document.getElementById('check-updates');
@@ -994,7 +998,7 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
     !uiChecks.skinsNoBadge ||
     !uiChecks.newsBadgeExists ||
     !uiChecks.navOrderOk ||
-    uiChecks.skinCardCount < 6 ||
+    uiChecks.skinCardCount < 7 ||
     !uiChecks.skinOrderMatches ||
     !uiChecks.allSkinCardsClean
   ) {
@@ -1064,8 +1068,28 @@ async function runSmokeDriver({ petManager, homeManager, popoverManager, newsSer
   })()`);
   const dafeiyuHeight = await measurePetCharHeight();
 
-  // Verify switching to built-in standard-atlas skin ('cz') and back to 'dafeiyu'
+  // Verify switching to built-in standard-atlas skins ('naiwa' & 'cz') and back to 'dafeiyu'
   await homeWin.webContents.executeJavaScript(`document.querySelectorAll('#skins-grid .skin-card')[1]?.click()`);
+  await sleep(320);
+  await Promise.all([
+    homeWin.webContents.executeJavaScript(`Promise.all([window.__DAFEIYU_HOME_DEBUG__.roomReady(), window.__DAFEIYU_HOME_DEBUG__.galleryReady()])`),
+    petWin.webContents.executeJavaScript(`window.__DAFEIYU_PET_DEBUG__.ready()`)
+  ]);
+  const naiwaSwitchCheck = await homeWin.webContents.executeJavaScript(`(() => ({
+    roomSkin: document.getElementById('room-active-skin')?.textContent.trim() || '',
+    galleryBg: document.querySelector('#action-gallery .sprite-frame')?.style.backgroundImage || '',
+    galleryRectMode: document.querySelector('#action-gallery .sprite-frame')?.dataset.poseIndex || ''
+  }))()`);
+  if (naiwaSwitchCheck.roomSkin !== '奶蛙' || !naiwaSwitchCheck.galleryBg.includes('/naiwa/')) {
+    throw new Error('Switch to Naiwa skin failed: ' + JSON.stringify(naiwaSwitchCheck));
+  }
+  const naiwaHeight = await measurePetCharHeight();
+  const naiwaScaleDiff = Math.abs(naiwaHeight - dafeiyuHeight) / Math.max(1, dafeiyuHeight);
+  if (naiwaScaleDiff > 0.12) {
+    throw new Error(`Uniform skin scale check failed: dafeiyu=${dafeiyuHeight}, naiwa=${naiwaHeight}, diff=${naiwaScaleDiff.toFixed(3)}`);
+  }
+
+  await homeWin.webContents.executeJavaScript(`document.querySelectorAll('#skins-grid .skin-card')[2]?.click()`);
   await sleep(320);
   await Promise.all([
     homeWin.webContents.executeJavaScript(`Promise.all([window.__DAFEIYU_HOME_DEBUG__.roomReady(), window.__DAFEIYU_HOME_DEBUG__.galleryReady()])`),

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { validateSkinManifest, isSafeRelativeAsset, SAFE_ID } = require('../shared/skin-core');
 
-const BUILTIN_SKIN_ORDER = ['dafeiyu', 'cz', 'heyi', 'musk', 'jensen', 'trump'];
+const BUILTIN_SKIN_ORDER = ['dafeiyu', 'naiwa', 'cz', 'heyi', 'musk', 'jensen', 'trump'];
 
 const MAX_ASSET_BYTES = 20 * 1024 * 1024;
 const MIME_TYPES = {

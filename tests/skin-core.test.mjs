@@ -88,7 +88,7 @@ test('skin-service: loads builtin dafeiyu and securely imports third-party skin 
     userSkinsDir: tmpUserSkins
   });
   const list1 = svc.scan();
-  const expectedOrder = ['dafeiyu', 'cz', 'heyi', 'musk', 'jensen', 'trump'];
+  const expectedOrder = ['dafeiyu', 'naiwa', 'cz', 'heyi', 'musk', 'jensen', 'trump'];
   const builtinIds = list1.filter(s => s.builtin).map(s => s.id);
   assert.deepEqual(builtinIds, expectedOrder);
   for (const skin of list1.filter(s => s.builtin)) {

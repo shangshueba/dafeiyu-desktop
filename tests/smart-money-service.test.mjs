@@ -209,3 +209,229 @@ test('smart-money-service: chunks >100 EVM wallet subscriptions without hitting 
   assert.equal(subs[0].params[1].topics[2].length, 100);
   assert.equal(subs[2].params[1].topics[2].length, 20);
 });
+
+test('smart-money-service: reconnect() tears down dead socket and opens fresh WS connection immediately', async t => {
+  const sockets = [];
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor(url) {
+      super();
+      this.url = url;
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send() {}
+    terminate() {
+      this.readyState = 3;
+      this.emit('close');
+    }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: FakeWs,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyWallets: [{ id: 'w1', chain: 'bsc', address: WALLET, label: 'Test', color: '#e11d48', enabled: true }]
+    })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(sockets.length, 1);
+
+  service.reconnect();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(sockets[0].readyState, 3);
+  assert.equal(sockets.length, 2);
+  assert.equal(service.getStatus().wsStatus, 'connected');
+});
+
+test('smart-money-service: retries lagging EVM RPC nulls and does not blacklist seenKeys on transient failure', async t => {
+  let receiptCalls = 0;
+  let stored = { events: [], seenKeys: [] };
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor() { super(); this.readyState = 1; queueMicrotask(() => this.emit('open')); }
+    send() {}
+    terminate() { this.readyState = 3; }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: {
+      read: () => stored,
+      write: data => { stored = data; }
+    },
+    persistDebounceMs: 0,
+    WebSocketClass: FakeWs,
+    txRetryDelaysMs: [0, 10, 10],
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyWallets: [{ id: 'w1', chain: 'bsc', address: WALLET, label: 'Retry', color: '#e11d48', enabled: true }]
+    }),
+    fetcher: async (url, init) => {
+      if (String(url).includes('dexscreener.com')) {
+        return { ok: true, json: async () => ({ pairs: [] }) };
+      }
+      const rpc = JSON.parse(init.body);
+      if (rpc.method === 'eth_getTransactionReceipt') {
+        receiptCalls++;
+        if (receiptCalls <= 3) {
+          return { ok: true, json: async () => ({ result: null }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              transactionHash: '0xtxretry1',
+              status: '0x1',
+              blockNumber: '0x25',
+              logs: [{
+                address: TOKEN,
+                topics: [SM.TRANSFER_TOPIC, SM.padAddressTopic(ROUTER), SM.padAddressTopic(WALLET)],
+                data: '0x' + (500n * 10n ** 18n).toString(16).padStart(64, '0')
+              }]
+            }
+          })
+        };
+      }
+      if (rpc.method === 'eth_getTransactionByHash') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              hash: '0xtxretry1',
+              from: WALLET,
+              to: ROUTER,
+              value: '0x' + (500000000000000000n).toString(16),
+              input: '0x7ff36ab5'
+            }
+          })
+        };
+      }
+      return { ok: true, json: async () => ({ result: '0x' + (18).toString(16).padStart(64, '0') }) };
+    }
+  });
+  t.after(() => service.stop());
+
+  const pushed = [];
+  service.on('event', e => pushed.push(e));
+  service.start();
+  await new Promise(r => setTimeout(r, 15));
+
+  await service.processEvmTx('bsc', '0xtxretry1', [WALLET]);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].side, 'buy');
+  assert.equal(pushed[0].quoteAmountText, '0.5');
+  assert.ok(receiptCalls >= 4);
+  assert.ok(stored.seenKeys.includes(`bsc:0xtxretry1:${WALLET}`));
+});
+
+test('smart-money-service: does not blacklist Solana signature when getTransaction returns null across retries', async t => {
+  const WALLET_SOL = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
+  const TOKEN_SOL = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
+  let returnNull = true;
+  let stored = { events: [], seenKeys: [] };
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor() { super(); this.readyState = 1; queueMicrotask(() => this.emit('open')); }
+    send() {}
+    terminate() { this.readyState = 3; }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => stored, write: data => { stored = data; } },
+    persistDebounceMs: 0,
+    WebSocketClass: FakeWs,
+    txRetryDelaysMs: [0, 5],
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyWallets: [{ id: 'w-sol', chain: 'sol', address: WALLET_SOL, label: 'SolRetry', color: '#2563eb', enabled: true }]
+    }),
+    fetcher: async (url, init) => {
+      if (String(url).includes('dexscreener.com')) {
+        return { ok: true, json: async () => ({ pairs: [] }) };
+      }
+      const rpc = JSON.parse(init.body);
+      if (rpc.method === 'getTransaction') {
+        if (returnNull) return { ok: true, json: async () => ({ result: null }) };
+        return {
+          ok: true,
+          json: async () => ({
+            result: {
+              blockTime: 1796050000,
+              transaction: { message: { accountKeys: [{ pubkey: WALLET_SOL, signer: true }, '11111111111111111111111111111111'] } },
+              meta: {
+                err: null,
+                fee: 5000,
+                preBalances: [5_000_000_000, 0],
+                postBalances: [3_999_995_000, 0],
+                preTokenBalances: [],
+                postTokenBalances: [{ owner: WALLET_SOL, mint: TOKEN_SOL, uiTokenAmount: { uiAmountString: '100' } }]
+              }
+            }
+          })
+        };
+      }
+      return { ok: true, json: async () => ({ result: null }) };
+    }
+  });
+  t.after(() => service.stop());
+
+  const pushed = [];
+  service.on('event', e => pushed.push(e));
+  service.start();
+  await new Promise(r => setTimeout(r, 15));
+
+  // First arrival returns null -> must NOT blacklist signature
+  await service.processSolanaTx('sigTransientNull1', WALLET_SOL);
+  assert.equal(pushed.length, 0);
+  assert.equal(stored.seenKeys.length, 0);
+
+  // Subsequent arrival when RPC catches up succeeds
+  returnNull = false;
+  await service.processSolanaTx('sigTransientNull1', WALLET_SOL);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].side, 'buy');
+  assert.equal(pushed[0].quoteAmountText, '1');
+});
+
+test('smart-money-service: heartbeat watchdog terminates silent WS and schedules reconnect', async t => {
+  const sockets = [];
+  class FakeWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor() {
+      super();
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send() {} // Never sends pong/response
+    terminate() {
+      this.readyState = 3;
+      this.emit('close');
+    }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: FakeWs,
+    heartbeatMs: 25,
+    heartbeatTimeoutMs: 25,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyWallets: [{ id: 'w1', chain: 'bsc', address: WALLET, label: 'Watchdog', color: '#e11d48', enabled: true }]
+    })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 85));
+  assert.equal(sockets[0].readyState, 3);
+});

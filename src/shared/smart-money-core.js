@@ -12,7 +12,7 @@
       gmgn: 'bsc',
       explorerTx: 'https://bscscan.com/tx/',
       wsUrls: Object.freeze(['wss://bsc-rpc.publicnode.com']),
-      httpUrls: Object.freeze(['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org'])
+      httpUrls: Object.freeze(['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org', 'https://bsc-dataseed1.defibit.io'])
     }),
     sol: Object.freeze({
       id: 'sol',
@@ -23,7 +23,7 @@
       gmgn: 'sol',
       explorerTx: 'https://solscan.io/tx/',
       wsUrls: Object.freeze(['wss://api.mainnet-beta.solana.com', 'wss://solana-rpc.publicnode.com']),
-      httpUrls: Object.freeze(['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'])
+      httpUrls: Object.freeze(['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'])
     }),
     eth: Object.freeze({
       id: 'eth',
@@ -33,7 +33,7 @@
       nativeDecimals: 18,
       gmgn: 'eth',
       explorerTx: 'https://etherscan.io/tx/',
-      wsUrls: Object.freeze(['wss://ethereum-rpc.publicnode.com']),
+      wsUrls: Object.freeze(['wss://ethereum-rpc.publicnode.com', 'wss://eth.drpc.org']),
       httpUrls: Object.freeze(['https://ethereum-rpc.publicnode.com'])
     }),
     base: Object.freeze({
@@ -44,7 +44,7 @@
       nativeDecimals: 18,
       gmgn: 'base',
       explorerTx: 'https://basescan.org/tx/',
-      wsUrls: Object.freeze(['wss://base-rpc.publicnode.com']),
+      wsUrls: Object.freeze(['wss://base-rpc.publicnode.com', 'wss://base.drpc.org']),
       httpUrls: Object.freeze(['https://base-rpc.publicnode.com', 'https://mainnet.base.org'])
     }),
     arbitrum: Object.freeze({
@@ -55,7 +55,7 @@
       nativeDecimals: 18,
       gmgn: 'arbitrum',
       explorerTx: 'https://arbiscan.io/tx/',
-      wsUrls: Object.freeze(['wss://arbitrum-one-rpc.publicnode.com']),
+      wsUrls: Object.freeze(['wss://arbitrum-one-rpc.publicnode.com', 'wss://arbitrum.drpc.org']),
       httpUrls: Object.freeze(['https://arbitrum-one-rpc.publicnode.com', 'https://arb1.arbitrum.io/rpc'])
     })
   });
@@ -82,7 +82,7 @@
     '0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67', // Uniswap V3 Swap
     '0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83', // PancakeSwap V3 Swap
     '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f', // Uniswap V4 Swap
-    '0x7db52723a3b2cdd6164364b3b766e0c75d2906272ac23b870865568500a08d22', // Four.meme TokenPurchase
+    '0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942', // Four.meme TokenPurchase
     '0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19', // Four.meme TokenSale
     '0x2170c741c41531aec20e7c107c24eecfdd15e69c9bb0a8dd37b1840b9e0b207b', // Balancer V2 Swap
     '0x8b3e96f2b889fa771c53c981b40daf005f63f637f1869f707052d15a3dd97140', // Curve TokenExchange

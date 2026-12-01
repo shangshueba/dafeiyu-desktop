@@ -46,9 +46,13 @@ function createSmartMoneyService({
   WebSocketClass = WebSocket,
   now = Date.now,
   offlineMode = false,
-  persistDebounceMs = PERSIST_DEBOUNCE_MS
+  persistDebounceMs = PERSIST_DEBOUNCE_MS,
+  txRetryDelaysMs = [0, 450, 1100, 2200],
+  heartbeatMs = 25000,
+  heartbeatTimeoutMs = 10000
 } = {}) {
   const emitter = new EventEmitter();
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const saved = historyStore?.read?.() || { events: [], seenKeys: [] };
   let events = Array.isArray(saved.events) ? saved.events.slice(0, MAX_EVENTS) : [];
   const seenKeys = new Set(Array.isArray(saved.seenKeys) ? saved.seenKeys.filter(k => typeof k === 'string' && k) : []);
@@ -155,10 +159,11 @@ function createSmartMoneyService({
     emitter.emit('state', state);
   }
 
-  async function rpcCall(chain, method, params, { timeoutMs = 6000 } = {}) {
+  async function rpcCall(chain, method, params, { timeoutMs = 6000, retryOnNull = false } = {}) {
     const info = smartMoneyCore.CHAINS[chain];
     const urls = info?.httpUrls || [];
     let lastErr = null;
+    let hadNullSuccess = false;
 
     for (const url of urls) {
       const controller = new AbortController();
@@ -181,13 +186,19 @@ function createSmartMoneyService({
           lastErr = new Error(json.error.message || 'RPC error');
           continue;
         }
-        return json?.result ?? null;
+        const result = json?.result ?? null;
+        if (result == null && retryOnNull) {
+          hadNullSuccess = true;
+          continue;
+        }
+        return result;
       } catch (err) {
         lastErr = err;
       } finally {
         clearTimeout(timer);
       }
     }
+    if (hadNullSuccess) return null;
     if (lastErr) throw lastErr;
     return null;
   }
@@ -324,11 +335,22 @@ function createSmartMoneyService({
     for (const addr of targets) inFlightKeys.add(`${chain}:${txHash.toLowerCase()}:${addr}`);
 
     try {
-      const [receipt, tx] = await Promise.all([
-        rpcCall(chain, 'eth_getTransactionReceipt', [txHash]).catch(() => null),
-        rpcCall(chain, 'eth_getTransactionByHash', [txHash]).catch(() => null)
-      ]);
-      if (!running || !receipt) return;
+      let receipt = null;
+      let tx = null;
+      for (const delay of txRetryDelaysMs) {
+        if (delay > 0) {
+          await sleep(delay);
+          if (!running) return;
+        }
+        const [nextReceipt, nextTx] = await Promise.all([
+          receipt ? Promise.resolve(receipt) : rpcCall(chain, 'eth_getTransactionReceipt', [txHash], { retryOnNull: true }).catch(() => null),
+          tx ? Promise.resolve(tx) : rpcCall(chain, 'eth_getTransactionByHash', [txHash], { retryOnNull: true }).catch(() => null)
+        ]);
+        if (nextReceipt) receipt = nextReceipt;
+        if (nextTx) tx = nextTx;
+        if (receipt && tx) break;
+      }
+      if (!running || !receipt || !tx) return;
 
       const walletMap = chainWatchers.get(chain)?.walletMap;
       const latestWallets = walletMap ? null : getEnabledWallets().filter(w => w.chain === chain);
@@ -357,37 +379,32 @@ function createSmartMoneyService({
 
     try {
       let tx = null;
-      try {
-        tx = await rpcCall('sol', 'getTransaction', [
-          signature,
-          { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }
-        ]);
-      } catch {
-        tx = await rpcCall('sol', 'getTransaction', [
-          signature,
-          { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }
-        ]).catch(() => null);
+      for (const delay of txRetryDelaysMs) {
+        if (delay > 0) {
+          await sleep(delay);
+          if (!running) return;
+        }
+        try {
+          tx = await rpcCall('sol', 'getTransaction', [
+            signature,
+            { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }
+          ], { retryOnNull: true });
+        } catch {
+          tx = await rpcCall('sol', 'getTransaction', [
+            signature,
+            { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }
+          ], { retryOnNull: true }).catch(() => null);
+        }
+        if (tx) break;
       }
 
-      if (!tx && running) {
-        await new Promise(resolve => setTimeout(resolve, 750));
-        if (!running) return;
-        tx = await rpcCall('sol', 'getTransaction', [
-          signature,
-          { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }
-        ]).catch(() => null);
-      }
-
-      recordSeen(key);
-      if (!running || !tx) {
-        schedulePersist();
-        return;
-      }
+      if (!running || !tx) return;
 
       const wallet = chainWatchers.get('sol')?.walletMap?.get(walletAddr)
         || getEnabledWallets().find(w => w.chain === 'sol' && w.address === walletAddr);
       if (!wallet) return;
 
+      recordSeen(key);
       const swap = smartMoneyCore.parseSolanaTxSwap({ walletAddress: walletAddr, tx, signature });
       if (!swap) {
         schedulePersist();
@@ -407,9 +424,11 @@ function createSmartMoneyService({
     if (!w) return;
     clearTimeout(w.reconnectTimer);
     clearTimeout(w.subTimer);
+    clearTimeout(w.pongTimer);
     clearInterval(w.pingTimer);
     w.reconnectTimer = null;
     w.subTimer = null;
+    w.pongTimer = null;
     w.pingTimer = null;
     if (w.ws) {
       const sock = w.ws;
@@ -440,9 +459,11 @@ function createSmartMoneyService({
 
     clearTimeout(w.reconnectTimer);
     clearTimeout(w.subTimer);
+    clearTimeout(w.pongTimer);
     clearInterval(w.pingTimer);
     w.reconnectTimer = null;
     w.subTimer = null;
+    w.pongTimer = null;
     w.pingTimer = null;
 
     const info = smartMoneyCore.CHAINS[chain];
@@ -465,6 +486,33 @@ function createSmartMoneyService({
     w.ws = socket;
     w.subToWallet.clear();
     w.pendingSolSubs.clear();
+    w.pendingEvmSubs.clear();
+
+    const startHeartbeat = (pingId, method, params) => {
+      w.pingTimer = setInterval(() => {
+        if (w.ws !== socket || !running) return;
+        if (socket.readyState === WebSocketClass.OPEN) {
+          try {
+            socket.send(JSON.stringify(params !== undefined
+              ? { jsonrpc: '2.0', id: pingId, method, params }
+              : { jsonrpc: '2.0', id: pingId, method }));
+          } catch {
+            try { socket.terminate(); } catch {}
+            return;
+          }
+          if (!w.pongTimer) {
+            w.pongTimer = setTimeout(() => {
+              w.pongTimer = null;
+              if (w.ws === socket) {
+                w.status = 'error';
+                emitStateIfChanged();
+                try { socket.terminate(); } catch {}
+              }
+            }, heartbeatTimeoutMs);
+          }
+        }
+      }, heartbeatMs);
+    };
 
     socket.on('open', () => {
       if (w.ws !== socket || !running) return;
@@ -477,26 +525,26 @@ function createSmartMoneyService({
         for (let i = 0; i < topics.length; i += EVM_TOPIC_CHUNK_SIZE) {
           const chunk = topics.slice(i, i + EVM_TOPIC_CHUNK_SIZE);
           const chunkIdx = Math.floor(i / EVM_TOPIC_CHUNK_SIZE);
+          const idIn = chunkIdx * 2 + 1;
+          const idOut = chunkIdx * 2 + 2;
+          w.pendingEvmSubs.add(idIn);
+          w.pendingEvmSubs.add(idOut);
           try {
             socket.send(JSON.stringify({
               jsonrpc: '2.0',
-              id: chunkIdx * 2 + 1,
+              id: idIn,
               method: 'eth_subscribe',
               params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, null, chunk] }]
             }));
             socket.send(JSON.stringify({
               jsonrpc: '2.0',
-              id: chunkIdx * 2 + 2,
+              id: idOut,
               method: 'eth_subscribe',
               params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, chunk, null] }]
             }));
           } catch {}
         }
-        w.pingTimer = setInterval(() => {
-          if (socket.readyState === WebSocketClass.OPEN) {
-            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 9999, method: 'eth_blockNumber', params: [] })); } catch {}
-          }
-        }, 45000);
+        startHeartbeat(9999, 'eth_blockNumber', []);
       } else {
         const sendSolBatch = offset => {
           w.subTimer = null;
@@ -520,16 +568,14 @@ function createSmartMoneyService({
           }
         };
         sendSolBatch(0);
-        w.pingTimer = setInterval(() => {
-          if (socket.readyState === WebSocketClass.OPEN) {
-            try { socket.send(JSON.stringify({ jsonrpc: '2.0', id: 99999, method: 'getHealth' })); } catch {}
-          }
-        }, 30000);
+        startHeartbeat(99999, 'getHealth');
       }
     });
 
     socket.on('message', rawData => {
       if (w.ws !== socket || !running) return;
+      clearTimeout(w.pongTimer);
+      w.pongTimer = null;
       let msg;
       try {
         msg = JSON.parse(typeof rawData === 'string' ? rawData : rawData.toString('utf8'));
@@ -538,6 +584,15 @@ function createSmartMoneyService({
       }
 
       if (info.type === 'evm') {
+        if (msg?.id && w.pendingEvmSubs.has(msg.id)) {
+          w.pendingEvmSubs.delete(msg.id);
+          if (msg.error) {
+            w.status = 'error';
+            emitStateIfChanged();
+            try { socket.terminate(); } catch {}
+          }
+          return;
+        }
         if (msg?.method === 'eth_subscription' && msg?.params?.result) {
           const log = msg.params.result;
           const from = smartMoneyCore.topicToAddress(log.topics?.[1]);
@@ -580,8 +635,10 @@ function createSmartMoneyService({
       if (w.ws !== socket) return;
       w.ws = null;
       clearTimeout(w.subTimer);
+      clearTimeout(w.pongTimer);
       clearInterval(w.pingTimer);
       w.subTimer = null;
+      w.pongTimer = null;
       w.pingTimer = null;
       w.status = 'disconnected';
       emitStateIfChanged();
@@ -621,6 +678,9 @@ function createSmartMoneyService({
       if (existing && existing.addrsSig === addrsSig) {
         existing.wallets = wallets;
         existing.walletMap = walletMap;
+        if (!existing.ws && !existing.reconnectTimer) {
+          connectChainWatcher(chain);
+        }
         continue;
       }
       if (existing) destroyWatcher(chain);
@@ -632,10 +692,12 @@ function createSmartMoneyService({
         walletMap,
         reconnectTimer: null,
         subTimer: null,
+        pongTimer: null,
         pingTimer: null,
         attempt: 0,
         subToWallet: new Map(),
-        pendingSolSubs: new Map()
+        pendingSolSubs: new Map(),
+        pendingEvmSubs: new Set()
       });
       connectChainWatcher(chain);
     }
@@ -670,11 +732,7 @@ function createSmartMoneyService({
   function reconnect() {
     if (!running || offlineMode) return;
     for (const ch of [...chainWatchers.keys()]) {
-      const w = chainWatchers.get(ch);
-      if (w?.ws) {
-        try { w.ws.terminate(); } catch {}
-        w.ws = null;
-      }
+      destroyWatcher(ch);
     }
     syncChainWatchers();
   }

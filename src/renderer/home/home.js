@@ -70,6 +70,7 @@
 
   const tr = (key, vars) => I18n.t(settings.language, key, vars);
   const EN_SKIN_NAMES = {
+    naiwa: 'Naiwa',
     cz: 'CZ',
     heyi: 'Yi He',
     musk: 'Elon Musk',
