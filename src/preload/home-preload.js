@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('DafeiyuHomeAPI', {
   smartMoneyDeleteWallet: id => ipcRenderer.invoke('smart-money:delete-wallet', id),
   smartMoneyClearEvents: () => ipcRenderer.invoke('smart-money:clear-events'),
   smartMoneyDemoEvent: side => ipcRenderer.invoke('smart-money:demo-event', side),
+  smartMoneyReconnect: () => ipcRenderer.invoke('smart-money:reconnect'),
 
   caLookup: input => ipcRenderer.invoke('ca:lookup', input),
   caLookupClipboard: () => ipcRenderer.invoke('ca:lookup-clipboard'),

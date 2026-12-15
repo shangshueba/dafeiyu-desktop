@@ -654,3 +654,157 @@ test('smart-money-service: computes inner-pool FDV & price via on-chain totalSup
   assert.equal(pushed[1].marketCapText, '$40.0K'); // 1 SOL ($80) for 2M of 1B -> $40K FDV
   assert.notEqual(pushed[1].priceText, '-');
 });
+
+test('smart-money-service: make-before-break periodic rotation promotes fresh WS after ACKs and closes old after overlap', async t => {
+  const sockets = [];
+  class AckWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor(url) {
+      super();
+      this.url = url;
+      this.idx = sockets.length;
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send(raw) {
+      const m = JSON.parse(raw);
+      if (m.method === 'eth_subscribe') {
+        queueMicrotask(() => {
+          this.emit('message', JSON.stringify({ jsonrpc: '2.0', id: m.id, result: `sub-${this.idx}-${m.id}` }));
+        });
+      }
+    }
+    terminate() {
+      this.readyState = 3;
+      this.emit('close');
+    }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: AckWs,
+    rotateIntervalMs: 45,
+    rotateOverlapMs: 25,
+    heartbeatMs: 5000,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
+      smartMoneyWallets: [{ id: 'w1', chain: 'evm', address: WALLET, label: 'Rotate', color: '#2563eb', enabled: true }]
+    })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].readyState, 1);
+
+  // Wait past first rotation + overlap
+  await new Promise(r => setTimeout(r, 70));
+  assert.ok(sockets.length >= 2);
+  assert.equal(sockets[0].readyState, 3); // old closed cleanly after overlap
+  assert.equal(sockets[1].readyState, 1); // promoted socket stays connected
+  assert.equal(service.getStatus().wsStatus, 'connected');
+});
+
+test('smart-money-service: partial-subscription skew detector triggers rotation when only out-subs fire repeatedly', async t => {
+  const sockets = [];
+  class SkewWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor(url) {
+      super();
+      this.idx = sockets.length;
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send(raw) {
+      const m = JSON.parse(raw);
+      if (m.method === 'eth_subscribe') {
+        queueMicrotask(() => {
+          this.emit('message', JSON.stringify({ jsonrpc: '2.0', id: m.id, result: `sub-${this.idx}-${m.id}` }));
+        });
+      }
+    }
+    terminate() {
+      this.readyState = 3;
+      this.emit('close');
+    }
+  }
+
+  let nowMs = 1_000_000;
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: SkewWs,
+    now: () => nowMs,
+    rotateIntervalMs: 0,
+    rotateOverlapMs: 15,
+    skewThreshold: 4,
+    skewCooldownMs: 1000,
+    heartbeatMs: 5000,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
+      smartMoneyWallets: [{ id: 'w1', chain: 'evm', address: WALLET, label: 'Skew', color: '#2563eb', enabled: true }]
+    })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(sockets.length, 1);
+
+  // Advance clock past skewCooldownMs after initial connect
+  nowMs += 5000;
+  // Emit 4 consecutive `out`-only subscription logs (sub id=2 from socket 0) with no `in` logs
+  for (let i = 0; i < 4; i++) {
+    sockets[0].emit('message', JSON.stringify({
+      method: 'eth_subscription',
+      params: { subscription: 'sub-0-2', result: { topics: [SM.TRANSFER_TOPIC] } }
+    }));
+  }
+
+  await new Promise(r => setTimeout(r, 40));
+  assert.ok(sockets.length >= 2, 'skew should trigger make-before-break rotation');
+  assert.equal(sockets[0].readyState, 3);
+  assert.equal(sockets[1].readyState, 1);
+});
+
+test('smart-money-service: unacknowledged eth_subscribe timeout terminates stuck socket and schedules reconnect', async t => {
+  const sockets = [];
+  class SilentAckWs extends EventEmitter {
+    static OPEN = 1;
+    static CONNECTING = 0;
+    constructor() {
+      super();
+      this.readyState = 1;
+      sockets.push(this);
+      queueMicrotask(() => this.emit('open'));
+    }
+    send() {} // Never responds to eth_subscribe
+    terminate() {
+      this.readyState = 3;
+      this.emit('close');
+    }
+  }
+
+  const service = createSmartMoneyService({
+    historyStore: { read: () => ({ events: [], seenKeys: [] }), write: () => {} },
+    WebSocketClass: SilentAckWs,
+    subAckTimeoutMs: 30,
+    heartbeatMs: 5000,
+    getSettings: () => ({
+      smartMoneyEnabled: true,
+      smartMoneyEvmChains: ['bsc'],
+      smartMoneyWallets: [{ id: 'w1', chain: 'evm', address: WALLET, label: 'AckTimeout', color: '#2563eb', enabled: true }]
+    })
+  });
+  t.after(() => service.stop());
+
+  service.start();
+  await new Promise(r => setTimeout(r, 60));
+  assert.equal(sockets[0].readyState, 3);
+});

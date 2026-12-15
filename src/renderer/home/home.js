@@ -1593,6 +1593,14 @@
   $('sm-demo-sell')?.addEventListener('click', () => {
     API.smartMoneyDemoEvent('sell').then(() => toast(tr('sm.demoSellToast'))).catch(err => toast(err.message, true));
   });
+  $('sm-reconnect-btn')?.addEventListener('click', () => {
+    API.smartMoneyReconnect().then(res => {
+      if (res?.smartMoney) smartMoneyState = res.smartMoney;
+      renderSmartMoneyStatus();
+      renderSmartMoneyEvmChains();
+      toast(tr('sm.reconnectedToast'));
+    }).catch(err => toast(err.message, true));
+  });
 
   // Finance: GMGN & Binance
   for (const id of ['gmgn-wallet-chain', 'gmgn-default-chain']) {

@@ -348,6 +348,11 @@ function registerIpc({
     return { ok: true, event };
   });
 
+  ipcMain.handle('smart-money:reconnect', () => {
+    smartMoneyService?.reconnect?.();
+    return { ok: true, smartMoney: smartMoneyService?.getState?.() || { status: {}, events: [] } };
+  });
+
   // CA Lookup IPC
   ipcMain.handle('ca:lookup', async (_event, input) => {
     const snapshot = await caService.lookupInput(input);

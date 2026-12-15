@@ -58,9 +58,14 @@ function createSmartMoneyService({
   now = Date.now,
   offlineMode = false,
   persistDebounceMs = PERSIST_DEBOUNCE_MS,
-  txRetryDelaysMs = [0, 450, 1100, 2200],
+  txRetryDelaysMs = [0, 400, 900, 1800, 3200],
   heartbeatMs = 25000,
   heartbeatTimeoutMs = 10000,
+  rotateIntervalMs = 15 * 60 * 1000,
+  rotateOverlapMs = 1500,
+  subAckTimeoutMs = 10000,
+  skewThreshold = 12,
+  skewCooldownMs = 60 * 1000,
   quotePriceService = null
 } = {}) {
   const emitter = new EventEmitter();
@@ -521,11 +526,24 @@ function createSmartMoneyService({
     clearTimeout(w.reconnectTimer);
     clearTimeout(w.subTimer);
     clearTimeout(w.pongTimer);
+    clearTimeout(w.subAckTimer);
+    clearTimeout(w.overlapTimer);
     clearInterval(w.pingTimer);
+    clearInterval(w.rotateTimer);
     w.reconnectTimer = null;
     w.subTimer = null;
     w.pongTimer = null;
+    w.subAckTimer = null;
+    w.overlapTimer = null;
     w.pingTimer = null;
+    w.rotateTimer = null;
+    if (w.rotatingWs) {
+      const rotSock = w.rotatingWs;
+      w.rotatingWs = null;
+      clearTimeout(w.rotatingAckTimer);
+      w.rotatingAckTimer = null;
+      try { rotSock.terminate(); } catch {}
+    }
     if (w.ws) {
       const sock = w.ws;
       w.ws = null;
@@ -548,6 +566,328 @@ function createSmartMoneyService({
     }, delay + jitter);
   }
 
+  function attachHeartbeat(w, socket, pingId, method, params) {
+    clearTimeout(w.pongTimer);
+    clearInterval(w.pingTimer);
+    w.pongTimer = null;
+    w.pingTimer = setInterval(() => {
+      if (w.ws !== socket || !running) return;
+      if (socket.readyState === WebSocketClass.OPEN) {
+        try {
+          socket.send(JSON.stringify(params !== undefined
+            ? { jsonrpc: '2.0', id: pingId, method, params }
+            : { jsonrpc: '2.0', id: pingId, method }));
+        } catch {
+          try { socket.terminate(); } catch {}
+          return;
+        }
+        if (!w.pongTimer) {
+          w.pongTimer = setTimeout(() => {
+            w.pongTimer = null;
+            if (w.ws === socket) {
+              w.status = 'error';
+              emitStateIfChanged();
+              try { socket.terminate(); } catch {}
+            }
+          }, heartbeatTimeoutMs);
+        }
+      }
+    }, heartbeatMs);
+  }
+
+  function dispatchChainSubscriptions(info, w, socket, state) {
+    if (info.type === 'evm') {
+      const topics = w.wallets.map(item => smartMoneyCore.padAddressTopic(item.address)).filter(Boolean);
+      for (let i = 0; i < topics.length; i += EVM_TOPIC_CHUNK_SIZE) {
+        const chunk = topics.slice(i, i + EVM_TOPIC_CHUNK_SIZE);
+        const chunkIdx = Math.floor(i / EVM_TOPIC_CHUNK_SIZE);
+        const idIn = chunkIdx * 2 + 1;
+        const idOut = chunkIdx * 2 + 2;
+        state.pendingEvmSubs.set(idIn, 'in');
+        state.pendingEvmSubs.set(idOut, 'out');
+        try {
+          socket.send(JSON.stringify({
+            jsonrpc: '2.0',
+            id: idIn,
+            method: 'eth_subscribe',
+            params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, null, chunk] }]
+          }));
+          socket.send(JSON.stringify({
+            jsonrpc: '2.0',
+            id: idOut,
+            method: 'eth_subscribe',
+            params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, chunk, null] }]
+          }));
+        } catch {}
+      }
+      return { isSolComplete: () => true };
+    }
+
+    let solBatchDone = false;
+    const sendSolBatch = offset => {
+      state.subTimer = null;
+      if (!running || socket.readyState !== WebSocketClass.OPEN) return;
+      if (state.isRotation ? w.rotatingWs !== socket : w.ws !== socket) return;
+      const end = Math.min(offset + SOL_SUB_BATCH_SIZE, w.wallets.length);
+      for (let idx = offset; idx < end; idx++) {
+        const item = w.wallets[idx];
+        const reqId = 100 + idx;
+        state.pendingSolSubs.set(reqId, item.address);
+        try {
+          socket.send(JSON.stringify({
+            jsonrpc: '2.0',
+            id: reqId,
+            method: 'logsSubscribe',
+            params: [{ mentions: [item.address] }, { commitment: 'confirmed' }]
+          }));
+        } catch {}
+      }
+      if (end < w.wallets.length) {
+        state.subTimer = setTimeout(() => sendSolBatch(end), SOL_SUB_BATCH_DELAY_MS);
+      } else {
+        solBatchDone = true;
+      }
+    };
+    sendSolBatch(0);
+    return { isSolComplete: () => solBatchDone };
+  }
+
+  function processChainSocketMessage(chain, w, info, state, rawData, isPrimarySocket, onAllSubsAcked) {
+    let msg;
+    try {
+      msg = JSON.parse(typeof rawData === 'string' ? rawData : rawData.toString('utf8'));
+    } catch {
+      return;
+    }
+
+    if (info.type === 'evm') {
+      if (msg?.id && state.pendingEvmSubs.has(msg.id)) {
+        const dir = state.pendingEvmSubs.get(msg.id);
+        state.pendingEvmSubs.delete(msg.id);
+        if (msg.error) {
+          state.onSubError();
+          return;
+        }
+        if (msg.result != null) {
+          state.evmSubDir.set(msg.result, dir);
+        }
+        if (state.pendingEvmSubs.size === 0) {
+          state.clearAckTimer();
+          onAllSubsAcked?.();
+        }
+        return;
+      }
+      if (msg?.method === 'eth_subscription' && msg?.params?.result) {
+        const subId = msg.params.subscription;
+        if (isPrimarySocket()) {
+          const dir = state.evmSubDir.get(subId);
+          if (dir === 'out') {
+            w.consecutiveOutOnly = (w.consecutiveOutOnly || 0) + 1;
+            w.consecutiveInOnly = 0;
+          } else if (dir === 'in') {
+            w.consecutiveInOnly = (w.consecutiveInOnly || 0) + 1;
+            w.consecutiveOutOnly = 0;
+          }
+          if (
+            w.wallets.length > 0 &&
+            skewThreshold > 0 &&
+            (w.consecutiveOutOnly >= skewThreshold || w.consecutiveInOnly >= skewThreshold * 2) &&
+            now() - (w.lastRotatedAt || 0) >= skewCooldownMs
+          ) {
+            w.consecutiveOutOnly = 0;
+            w.consecutiveInOnly = 0;
+            rotateChainWatcher(chain);
+          }
+        }
+        const log = msg.params.result;
+        const from = smartMoneyCore.topicToAddress(log.topics?.[1]);
+        const to = smartMoneyCore.topicToAddress(log.topics?.[2]);
+        const walletMap = w.walletMap;
+        const matched = [];
+        if (from && walletMap.has(from)) matched.push(from);
+        if (to && walletMap.has(to) && to !== from) matched.push(to);
+        if (matched.length && log.transactionHash) {
+          processEvmTx(chain, log.transactionHash, matched).catch(() => {});
+        }
+      }
+      return;
+    }
+
+    if (msg?.id && state.pendingSolSubs.has(msg.id)) {
+      const addr = state.pendingSolSubs.get(msg.id);
+      state.pendingSolSubs.delete(msg.id);
+      if (msg.result != null) {
+        state.subToWallet.set(msg.result, addr);
+      }
+      if (state.isSolComplete?.() && state.pendingSolSubs.size === 0) {
+        state.clearAckTimer();
+        onAllSubsAcked?.();
+      }
+      return;
+    }
+    if (msg?.method === 'logsNotification' && msg?.params?.result) {
+      const subId = msg.params.subscription;
+      const val = msg.params.result.value;
+      const addr = state.subToWallet.get(subId);
+      if (addr && val?.signature && !val.err) {
+        processSolanaTx(val.signature, addr).catch(() => {});
+      }
+    }
+  }
+
+  function rotateChainWatcher(chain) {
+    const w = chainWatchers.get(chain);
+    if (!w || !running || offlineMode || !w.wallets.length) return;
+    if (!w.ws || w.ws.readyState !== WebSocketClass.OPEN) return;
+    if (w.rotatingWs) return;
+
+    const info = smartMoneyCore.CHAINS[chain];
+    const wsUrls = info?.wsUrls || [];
+    if (!wsUrls.length) return;
+    const wsUrl = wsUrls[0];
+
+    let nextWs;
+    try {
+      nextWs = new WebSocketClass(wsUrl, { handshakeTimeout: 10000 });
+    } catch {
+      return;
+    }
+
+    w.rotatingWs = nextWs;
+    let promoted = false;
+    const rotState = {
+      isRotation: true,
+      subToWallet: new Map(),
+      evmSubDir: new Map(),
+      pendingSolSubs: new Map(),
+      pendingEvmSubs: new Map(),
+      subTimer: null,
+      isSolComplete: () => true,
+      clearAckTimer: () => {
+        clearTimeout(w.rotatingAckTimer);
+        w.rotatingAckTimer = null;
+      },
+      onSubError: () => abortRotation()
+    };
+
+    const abortRotation = () => {
+      if (promoted) return;
+      clearTimeout(rotState.subTimer);
+      rotState.subTimer = null;
+      rotState.clearAckTimer();
+      if (w.rotatingWs === nextWs) w.rotatingWs = null;
+      try { nextWs.terminate(); } catch {}
+    };
+
+    const promoteRotation = () => {
+      if (promoted || w.rotatingWs !== nextWs || !running || chainWatchers.get(chain) !== w) return;
+      promoted = true;
+      rotState.clearAckTimer();
+      clearTimeout(w.subTimer);
+      clearTimeout(w.subAckTimer);
+      clearTimeout(w.overlapTimer);
+      w.subTimer = null;
+      w.subAckTimer = null;
+
+      const oldWs = w.ws;
+      w.ws = nextWs;
+      w.rotatingWs = null;
+      w.subToWallet = rotState.subToWallet;
+      w.evmSubDir = rotState.evmSubDir;
+      w.pendingSolSubs = rotState.pendingSolSubs;
+      w.pendingEvmSubs = rotState.pendingEvmSubs;
+      w.lastRotatedAt = now();
+      w.consecutiveOutOnly = 0;
+      w.consecutiveInOnly = 0;
+      w.status = 'connected';
+      emitStateIfChanged();
+
+      if (info.type === 'evm') {
+        attachHeartbeat(w, nextWs, 9999, 'eth_blockNumber', []);
+      } else {
+        attachHeartbeat(w, nextWs, 99999, 'getHealth');
+      }
+
+      if (oldWs && oldWs !== nextWs) {
+        w.overlapTimer = setTimeout(() => {
+          w.overlapTimer = null;
+          try { oldWs.terminate(); } catch {}
+        }, rotateOverlapMs);
+      }
+    };
+
+    nextWs.on('open', () => {
+      if (w.rotatingWs !== nextWs || !running || chainWatchers.get(chain) !== w) {
+        abortRotation();
+        return;
+      }
+      const ctrl = dispatchChainSubscriptions(info, w, nextWs, rotState);
+      rotState.isSolComplete = ctrl.isSolComplete;
+      if (subAckTimeoutMs > 0) {
+        clearTimeout(w.rotatingAckTimer);
+        w.rotatingAckTimer = setTimeout(() => {
+          w.rotatingAckTimer = null;
+          if (!promoted && w.rotatingWs === nextWs) {
+            const pendingCount = info.type === 'evm' ? rotState.pendingEvmSubs.size : rotState.pendingSolSubs.size;
+            if (pendingCount > 0 || !rotState.isSolComplete()) abortRotation();
+          }
+        }, subAckTimeoutMs);
+      }
+    });
+
+    nextWs.on('message', rawData => {
+      if (!running || chainWatchers.get(chain) !== w) return;
+      if (w.ws === nextWs) {
+        clearTimeout(w.pongTimer);
+        w.pongTimer = null;
+      } else if (w.rotatingWs !== nextWs) {
+        return;
+      }
+      processChainSocketMessage(
+        chain,
+        w,
+        info,
+        w.ws === nextWs ? w : rotState,
+        rawData,
+        () => w.ws === nextWs,
+        promoteRotation
+      );
+    });
+
+    nextWs.on('error', () => {
+      if (!promoted) {
+        abortRotation();
+      } else if (w.ws === nextWs) {
+        w.status = 'error';
+        emitStateIfChanged();
+      }
+    });
+
+    nextWs.on('close', () => {
+      if (!promoted) {
+        abortRotation();
+        return;
+      }
+      if (w.ws !== nextWs) return;
+      w.ws = null;
+      clearTimeout(w.subTimer);
+      clearTimeout(w.pongTimer);
+      clearTimeout(w.subAckTimer);
+      clearInterval(w.pingTimer);
+      clearInterval(w.rotateTimer);
+      w.subTimer = null;
+      w.pongTimer = null;
+      w.subAckTimer = null;
+      w.pingTimer = null;
+      w.rotateTimer = null;
+      w.status = 'disconnected';
+      emitStateIfChanged();
+      if (running && !offlineMode && w.wallets.length) {
+        scheduleChainReconnect(chain);
+      }
+    });
+  }
+
   function connectChainWatcher(chain) {
     const w = chainWatchers.get(chain);
     if (!w || !running || offlineMode || !w.wallets.length) return;
@@ -556,11 +896,15 @@ function createSmartMoneyService({
     clearTimeout(w.reconnectTimer);
     clearTimeout(w.subTimer);
     clearTimeout(w.pongTimer);
+    clearTimeout(w.subAckTimer);
     clearInterval(w.pingTimer);
+    clearInterval(w.rotateTimer);
     w.reconnectTimer = null;
     w.subTimer = null;
     w.pongTimer = null;
+    w.subAckTimer = null;
     w.pingTimer = null;
+    w.rotateTimer = null;
 
     const info = smartMoneyCore.CHAINS[chain];
     const wsUrls = info?.wsUrls || [];
@@ -581,90 +925,69 @@ function createSmartMoneyService({
     }
     w.ws = socket;
     w.subToWallet.clear();
+    w.evmSubDir.clear();
     w.pendingSolSubs.clear();
     w.pendingEvmSubs.clear();
 
-    const startHeartbeat = (pingId, method, params) => {
-      w.pingTimer = setInterval(() => {
-        if (w.ws !== socket || !running) return;
-        if (socket.readyState === WebSocketClass.OPEN) {
-          try {
-            socket.send(JSON.stringify(params !== undefined
-              ? { jsonrpc: '2.0', id: pingId, method, params }
-              : { jsonrpc: '2.0', id: pingId, method }));
-          } catch {
-            try { socket.terminate(); } catch {}
-            return;
-          }
-          if (!w.pongTimer) {
-            w.pongTimer = setTimeout(() => {
-              w.pongTimer = null;
-              if (w.ws === socket) {
-                w.status = 'error';
-                emitStateIfChanged();
-                try { socket.terminate(); } catch {}
-              }
-            }, heartbeatTimeoutMs);
-          }
-        }
-      }, heartbeatMs);
+    const primaryState = {
+      isRotation: false,
+      get subToWallet() { return w.subToWallet; },
+      get evmSubDir() { return w.evmSubDir; },
+      get pendingSolSubs() { return w.pendingSolSubs; },
+      get pendingEvmSubs() { return w.pendingEvmSubs; },
+      set subTimer(v) { w.subTimer = v; },
+      get subTimer() { return w.subTimer; },
+      isSolComplete: () => true,
+      clearAckTimer: () => {
+        clearTimeout(w.subAckTimer);
+        w.subAckTimer = null;
+      },
+      onSubError: () => {
+        w.status = 'error';
+        emitStateIfChanged();
+        try { socket.terminate(); } catch {}
+      }
     };
 
     socket.on('open', () => {
       if (w.ws !== socket || !running) return;
       w.attempt = 0;
+      w.lastRotatedAt = now();
+      w.consecutiveOutOnly = 0;
+      w.consecutiveInOnly = 0;
       w.status = 'connected';
       emitStateIfChanged();
 
+      const ctrl = dispatchChainSubscriptions(info, w, socket, primaryState);
+      primaryState.isSolComplete = ctrl.isSolComplete;
+
+      if (subAckTimeoutMs > 0) {
+        clearTimeout(w.subAckTimer);
+        w.subAckTimer = setTimeout(() => {
+          w.subAckTimer = null;
+          if (w.ws !== socket || !running) return;
+          const missing = info.type === 'evm'
+            ? w.pendingEvmSubs.size > 0
+            : (w.subToWallet.size === 0 && (w.pendingSolSubs.size > 0 || !primaryState.isSolComplete()));
+          if (missing) {
+            w.status = 'error';
+            emitStateIfChanged();
+            try { socket.terminate(); } catch {}
+          }
+        }, subAckTimeoutMs);
+      }
+
+      if (rotateIntervalMs > 0) {
+        clearInterval(w.rotateTimer);
+        w.rotateTimer = setInterval(() => {
+          rotateChainWatcher(chain);
+        }, rotateIntervalMs);
+      }
+
       if (info.type === 'evm') {
-        const topics = w.wallets.map(item => smartMoneyCore.padAddressTopic(item.address)).filter(Boolean);
-        for (let i = 0; i < topics.length; i += EVM_TOPIC_CHUNK_SIZE) {
-          const chunk = topics.slice(i, i + EVM_TOPIC_CHUNK_SIZE);
-          const chunkIdx = Math.floor(i / EVM_TOPIC_CHUNK_SIZE);
-          const idIn = chunkIdx * 2 + 1;
-          const idOut = chunkIdx * 2 + 2;
-          w.pendingEvmSubs.add(idIn);
-          w.pendingEvmSubs.add(idOut);
-          try {
-            socket.send(JSON.stringify({
-              jsonrpc: '2.0',
-              id: idIn,
-              method: 'eth_subscribe',
-              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, null, chunk] }]
-            }));
-            socket.send(JSON.stringify({
-              jsonrpc: '2.0',
-              id: idOut,
-              method: 'eth_subscribe',
-              params: ['logs', { topics: [smartMoneyCore.TRANSFER_TOPIC, chunk, null] }]
-            }));
-          } catch {}
-        }
-        startHeartbeat(9999, 'eth_blockNumber', []);
+        attachHeartbeat(w, socket, 9999, 'eth_blockNumber', []);
       } else {
-        const sendSolBatch = offset => {
-          w.subTimer = null;
-          if (w.ws !== socket || !running || socket.readyState !== WebSocketClass.OPEN) return;
-          const end = Math.min(offset + SOL_SUB_BATCH_SIZE, w.wallets.length);
-          for (let idx = offset; idx < end; idx++) {
-            const item = w.wallets[idx];
-            const reqId = 100 + idx;
-            w.pendingSolSubs.set(reqId, item.address);
-            try {
-              socket.send(JSON.stringify({
-                jsonrpc: '2.0',
-                id: reqId,
-                method: 'logsSubscribe',
-                params: [{ mentions: [item.address] }, { commitment: 'confirmed' }]
-              }));
-            } catch {}
-          }
-          if (end < w.wallets.length) {
-            w.subTimer = setTimeout(() => sendSolBatch(end), SOL_SUB_BATCH_DELAY_MS);
-          }
-        };
-        sendSolBatch(0);
-        startHeartbeat(99999, 'getHealth');
+        attachHeartbeat(w, socket, 99999, 'getHealth');
       }
     });
 
@@ -672,53 +995,15 @@ function createSmartMoneyService({
       if (w.ws !== socket || !running) return;
       clearTimeout(w.pongTimer);
       w.pongTimer = null;
-      let msg;
-      try {
-        msg = JSON.parse(typeof rawData === 'string' ? rawData : rawData.toString('utf8'));
-      } catch {
-        return;
-      }
-
-      if (info.type === 'evm') {
-        if (msg?.id && w.pendingEvmSubs.has(msg.id)) {
-          w.pendingEvmSubs.delete(msg.id);
-          if (msg.error) {
-            w.status = 'error';
-            emitStateIfChanged();
-            try { socket.terminate(); } catch {}
-          }
-          return;
-        }
-        if (msg?.method === 'eth_subscription' && msg?.params?.result) {
-          const log = msg.params.result;
-          const from = smartMoneyCore.topicToAddress(log.topics?.[1]);
-          const to = smartMoneyCore.topicToAddress(log.topics?.[2]);
-          const walletMap = w.walletMap;
-          const matched = [];
-          if (from && walletMap.has(from)) matched.push(from);
-          if (to && walletMap.has(to) && to !== from) matched.push(to);
-          if (matched.length && log.transactionHash) {
-            processEvmTx(chain, log.transactionHash, matched).catch(() => {});
-          }
-        }
-      } else {
-        if (msg?.id && w.pendingSolSubs.has(msg.id)) {
-          const addr = w.pendingSolSubs.get(msg.id);
-          w.pendingSolSubs.delete(msg.id);
-          if (msg.result != null) {
-            w.subToWallet.set(msg.result, addr);
-          }
-          return;
-        }
-        if (msg?.method === 'logsNotification' && msg?.params?.result) {
-          const subId = msg.params.subscription;
-          const val = msg.params.result.value;
-          const addr = w.subToWallet.get(subId);
-          if (addr && val?.signature && !val.err) {
-            processSolanaTx(val.signature, addr).catch(() => {});
-          }
-        }
-      }
+      processChainSocketMessage(
+        chain,
+        w,
+        info,
+        primaryState,
+        rawData,
+        () => w.ws === socket,
+        null
+      );
     });
 
     socket.on('error', () => {
@@ -732,10 +1017,14 @@ function createSmartMoneyService({
       w.ws = null;
       clearTimeout(w.subTimer);
       clearTimeout(w.pongTimer);
+      clearTimeout(w.subAckTimer);
       clearInterval(w.pingTimer);
+      clearInterval(w.rotateTimer);
       w.subTimer = null;
       w.pongTimer = null;
+      w.subAckTimer = null;
       w.pingTimer = null;
+      w.rotateTimer = null;
       w.status = 'disconnected';
       emitStateIfChanged();
       if (running && !offlineMode && w.wallets.length) {
@@ -792,6 +1081,7 @@ function createSmartMoneyService({
       if (existing) destroyWatcher(chain);
       chainWatchers.set(chain, {
         ws: null,
+        rotatingWs: null,
         status: 'disconnected',
         addrsSig,
         wallets,
@@ -799,11 +1089,19 @@ function createSmartMoneyService({
         reconnectTimer: null,
         subTimer: null,
         pongTimer: null,
+        subAckTimer: null,
+        rotatingAckTimer: null,
+        overlapTimer: null,
         pingTimer: null,
+        rotateTimer: null,
+        lastRotatedAt: 0,
+        consecutiveOutOnly: 0,
+        consecutiveInOnly: 0,
         attempt: 0,
         subToWallet: new Map(),
+        evmSubDir: new Map(),
         pendingSolSubs: new Map(),
-        pendingEvmSubs: new Set()
+        pendingEvmSubs: new Map()
       });
       connectChainWatcher(chain);
     }

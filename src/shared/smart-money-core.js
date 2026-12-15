@@ -11,7 +11,7 @@
       nativeDecimals: 18,
       gmgn: 'bsc',
       explorerTx: 'https://bscscan.com/tx/',
-      wsUrls: Object.freeze(['wss://bsc-rpc.publicnode.com']),
+      wsUrls: Object.freeze(['wss://bsc-rpc.publicnode.com', 'wss://bsc-mainnet.nodereal.io/ws/v1/64a9df0874fb4a93b9d0a3849de012d3']),
       httpUrls: Object.freeze(['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org', 'https://bsc-dataseed1.defibit.io'])
     }),
     sol: Object.freeze({
@@ -88,7 +88,7 @@
       nativeDecimals: 18,
       gmgn: 'xlayer',
       explorerTx: 'https://www.oklink.com/xlayer/tx/',
-      wsUrls: Object.freeze(['wss://xlayerws.okx.com', 'wss://ws.xlayer.tech', 'wss://xlayer.drpc.org']),
+      wsUrls: Object.freeze(['wss://xlayer.drpc.org', 'wss://xlayerws.okx.com', 'wss://ws.xlayer.tech']),
       httpUrls: Object.freeze(['https://xlayerrpc.okx.com', 'https://rpc.xlayer.tech', 'https://xlayer.drpc.org'])
     }),
     arbitrum: Object.freeze({
